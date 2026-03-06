@@ -1,0 +1,50 @@
+# =============================================================================
+# terraform.tfvars.example
+# Copy to terraform.tfvars and fill in your values.
+# This file is safe to commit. terraform.tfvars is in .gitignore.
+# =============================================================================
+
+# =============================================================================
+# REQUIRED - Set this or terraform plan/apply will error
+# =============================================================================
+# Your real outbound IP - find it at https://whatismyip.com
+# Set this ONCE here and Terraform will never prompt you for it again.
+#
+# Single IP (recommended):  allowed_cidr = "203.0.113.45/32"
+# Office subnet:            allowed_cidr = "203.0.113.0/24"
+# Note: 0.0.0.0/0 is blocked by validation.
+allowed_cidr = "YOUR.IP.HERE/32"
+
+# =============================================================================
+# General Settings
+# =============================================================================
+aws_region        = "us-east-1"
+availability_zone = "us-east-1a"
+environment       = "dev"
+key_pair_name     = "siwapp-key"
+
+# =============================================================================
+# Instance Types
+# =============================================================================
+# WARNING: app nodes compile Elixir (~2 GB RAM needed).
+# t3.micro (1 GB) will OOM. t3.medium is the minimum for app nodes.
+app_instance_type    = "t3.medium"   # must be t3.medium+ for Elixir compile
+db_instance_type     = "t3.micro"
+lb_instance_type     = "t3.micro"
+client_instance_type = "t3.micro"    # traffic generator - t3.micro is sufficient
+
+root_volume_size_gb = 20
+
+# =============================================================================
+# Tags
+# =============================================================================
+extra_tags = {
+  Owner   = "sujit"
+  Project = "siwapp-demo"
+}
+
+# =============================================================================
+# VPC Flow Logs
+# =============================================================================
+enable_flow_logs         = true
+flow_logs_retention_days = 30   # Auto-expire logs after 30 days

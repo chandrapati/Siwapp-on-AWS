@@ -1,0 +1,373 @@
+# Siwapp Invoice App — AWS Multi-Tier Deployment (v10)
+
+Terraform package for deploying Siwapp (open-source invoicing app) on AWS across
+a fully private multi-tier architecture with HAProxy load balancers, PostgreSQL
+primary-replica replication, and an automated traffic generator.
+
+---
+
+## Architecture
+
+```
+Internet
+    |
+    v
+[Elastic IP] --> [invoice-app-lb]  10.0.1.10  (public subnet, HAProxy)
+                       |
+          .------------+------------.
+          v            v            v
+     [app1]        [app2]        [app3]     (private subnet, Siwapp/Elixir)
+     10.0.2.30     10.0.2.31     10.0.2.32
+          |
+          v
+    [invoice-db-lb]  10.0.2.20  (HAProxy TCP 5432)
+          |
+    .-----+-----.
+    v     v     v
+  [db1] [db2] [db3]             (PostgreSQL primary + 2 replicas)
+  .10   .11   .12
+
+[invoice-client]  10.0.2.40     (traffic generator, private subnet)
+```
+
+All instances except app-lb are in the private subnet (no public IPs).
+NAT Gateway provides outbound internet for package installs.
+
+---
+
+## Prerequisites
+
+- Terraform >= 1.3
+- AWS CLI configured (aws configure)
+- Your public IP is auto-detected
+
+---
+
+## Quick Start
+
+```bash
+unzip siwapp-app-aws-v10.zip
+cd siwapp-app-aws-v10
+cp terraform.tfvars.example terraform.tfvars
+# Edit terraform.tfvars - set aws_region
+terraform init
+terraform plan
+terraform apply
+terraform output
+```
+
+Deployment takes 25-35 minutes (Elixir compile on t3.micro is slow).
+
+---
+
+## Outputs
+
+| Output | Description |
+|--------|-------------|
+| app_lb_public_ip | Public IP - open in browser |
+| siwapp_url_http | http://IP |
+| siwapp_url_https | https://IP (self-signed cert) |
+| ssh_app_lb | SSH command for app-lb |
+| ssh_app1_via_app_lb | SSH jump command for app1 |
+| ssh_client_via_app_lb | SSH jump command for client |
+| ssh_db1_via_app_lb | SSH jump command for db1 |
+| instance_private_ips | All private IPs |
+
+---
+
+## Accessing the App
+
+Browser: http://<app_lb_public_ip>
+
+Default credentials:
+
+| Role  | Email                 | Password     |
+|-------|-----------------------|--------------|
+| Admin | admin@example.com     | 123456       |
+| Demo  | demo@example.com      | secretsecret |
+
+Available routes:
+- /invoices
+- /invoices/new
+- /customers
+- /recurring_invoices
+- /series
+- /templates
+- /taxes
+- /settings
+
+---
+
+## SSH Access
+
+All instances except app-lb are in the private subnet.
+Use the app-lb as a jump host with SSH agent forwarding (-A).
+
+```bash
+# Load key into agent
+ssh-add ./siwapp-key.pem
+ssh-add -l
+
+# Connect to app-lb with agent forwarding
+ssh -A -i ./siwapp-key.pem ubuntu@<app_lb_public_ip>
+
+# From inside app-lb, jump to private instances
+ssh ubuntu@10.0.2.40   # client
+ssh ubuntu@10.0.2.30   # app1
+ssh ubuntu@10.0.2.10   # db1
+
+# Or use Terraform jump commands directly from Mac
+ssh -i siwapp-key.pem -J ubuntu@<EIP> ubuntu@10.0.2.40
+```
+
+NOTE: The key file is in the project directory. Use ./siwapp-key.pem
+Do NOT use -o IdentitiesOnly=yes unless the key is in ~/.ssh/
+
+AWS HAIRPIN NAT: Instances in the VPC cannot reach each other via the
+public Elastic IP. Always use private IPs for internal communication.
+
+---
+
+## Traffic Generator
+
+The invoice-client instance (10.0.2.40) runs a login probe every minute.
+
+### What it does each run
+
+1. GET /users/log_in        - fetches CSRF token
+2. POST /users/log_in       - authenticates as demo@example.com
+3. GET /invoices            - invoice list
+4. GET /invoices/new        - new invoice form
+5. GET /customers           - customer list
+6. GET /recurring_invoices  - recurring invoices
+7. GET /series              - invoice series
+8. GET /templates           - invoice templates
+9. GET /taxes               - tax settings
+10. POST /invoices          - creates a draft invoice
+
+### Verify it's working
+
+Step 1 - SSH to client:
+```bash
+ssh-add ./siwapp-key.pem
+ssh -A -i ./siwapp-key.pem ubuntu@<app_lb_public_ip>
+ssh ubuntu@10.0.2.40
+```
+
+Step 2 - Check cron:
+```bash
+crontab -l
+# Expected output:
+# # LOGIN_PROBE_CRON
+# * * * * * /usr/local/bin/login_probe.sh 10.0.1.10 >> /var/log/login_probe.log 2>&1
+```
+
+Step 3 - Watch live log:
+```bash
+tail -f /var/log/login_probe.log
+```
+
+Healthy output:
+```
+[2026-03-05 00:41:01] ===== Run started =====
+[2026-03-05 00:41:01] GET /users/log_in
+[2026-03-05 00:41:01] CSRF OK length=56
+[2026-03-05 00:41:01] POST /users/log_in
+[2026-03-05 00:41:02] Login status: 302
+[2026-03-05 00:41:02] Login OK - browsing pages
+[2026-03-05 00:41:02]   GET /invoices -> 200
+[2026-03-05 00:41:03]   GET /invoices/new -> 200
+[2026-03-05 00:41:04]   GET /customers -> 200
+[2026-03-05 00:41:05]   GET /recurring_invoices -> 200
+[2026-03-05 00:41:06]   GET /series -> 200
+[2026-03-05 00:41:07]   GET /templates -> 200
+[2026-03-05 00:41:08]   GET /taxes -> 200
+[2026-03-05 00:41:09] POST new draft invoice
+[2026-03-05 00:41:09]   POST /invoices -> 302
+[2026-03-05 00:41:09] ===== Run finished =====
+```
+
+Step 4 - Cross-verify on app-lb:
+```bash
+# In a second terminal
+ssh -A -i ./siwapp-key.pem ubuntu@<app_lb_public_ip>
+sudo tail -f /var/log/haproxy.log | grep 10.0.2.40
+# Client IP should appear every minute
+```
+
+### Manual install / reinstall
+
+```bash
+# On client instance
+sudo bash /tmp/siwapp_client_generate_traffic.sh 10.0.1.10
+
+# IMPORTANT: Always use private IP 10.0.1.10, never the public EIP
+# AWS hairpin NAT blocks intra-VPC public IP access (curl will hang)
+```
+
+---
+
+## Monitoring
+
+### Install log (all instances)
+```bash
+sudo tail -f /var/log/siwapp-install.log
+```
+
+### HAProxy backends - app tier
+```bash
+# On invoice-app-lb (10.0.1.10)
+echo "show stat" | sudo socat stdio /var/run/haproxy/admin.sock | cut -d',' -f1,2,18 | column -t -s','
+# Expected: app1/app2/app3 all UP
+```
+
+### HAProxy backends - db tier
+```bash
+# On invoice-db-lb (10.0.2.20)
+echo "show stat" | sudo socat stdio /var/run/haproxy/admin.sock | cut -d',' -f1,2,18 | column -t -s','
+# Expected: db1/db2/db3 all UP
+```
+
+### App nodes
+```bash
+# On any app node (10.0.2.30-32)
+systemctl status siwapp
+nc -z localhost 8080 && echo "App port OK"
+```
+
+### Database nodes
+```bash
+# On db1 (10.0.2.10) - primary
+sudo -u postgres psql -c "SELECT pg_is_in_recovery();"   # returns false
+
+# On db2/db3 (replicas)
+sudo -u postgres psql -c "SELECT pg_is_in_recovery();"   # returns true
+```
+
+---
+
+## Troubleshooting
+
+### App not loading in browser
+
+```bash
+# 1. Check HAProxy on app-lb
+systemctl status haproxy
+
+# 2. Hit app nodes directly (bypass LB)
+curl -sk -o /dev/null -w "HTTP %{http_code}\n" http://10.0.2.30:8080  # expects 302
+curl -sk -o /dev/null -w "HTTP %{http_code}\n" http://10.0.2.31:8080
+curl -sk -o /dev/null -w "HTTP %{http_code}\n" http://10.0.2.32:8080
+
+# 3. Check install still running (Elixir compile = 15-25 min)
+sudo tail -f /var/log/siwapp-install.log
+```
+
+### SSH: key not accessible warning
+
+```bash
+# WRONG - key is not in ~/.ssh/
+ssh -i ~/.ssh/siwapp-key.pem ubuntu@...
+
+# CORRECT - key is in project directory
+ssh -i ./siwapp-key.pem ubuntu@...
+
+# Or copy it permanently
+cp siwapp-key.pem ~/.ssh/siwapp-key.pem && chmod 400 ~/.ssh/siwapp-key.pem
+```
+
+### Can't jump from app-lb to private instances
+
+```bash
+# WRONG - no agent forwarding, key not available inside app-lb
+ssh -i ./siwapp-key.pem ubuntu@<EIP>
+
+# CORRECT - load key into agent first, then use -A
+ssh-add ./siwapp-key.pem
+ssh -A -i ./siwapp-key.pem ubuntu@<EIP>
+# Now from inside app-lb:
+ssh ubuntu@10.0.2.40
+```
+
+### Traffic generator curl hangs
+
+```bash
+# Hanging means you're trying the public EIP from inside the VPC
+# AWS hairpin NAT is not supported - use private IP only
+
+# WRONG - hangs inside VPC
+curl http://34.x.x.x/users/log_in
+
+# CORRECT
+curl http://10.0.1.10/users/log_in
+```
+
+### Traffic generator CSRF failure
+
+```bash
+# Test CSRF extraction manually on the client
+curl -s http://10.0.1.10/users/log_in | grep -i 'csrf\|_token\|<input'
+# Should show: <input name="_csrf_token" ... value="...">
+```
+
+### Duplicate cron entries
+
+```bash
+sudo crontab -r 2>/dev/null || true   # clear root
+crontab -r 2>/dev/null || true        # clear ubuntu
+sudo bash /tmp/siwapp_client_generate_traffic.sh 10.0.1.10
+crontab -l  # verify exactly 1 entry
+```
+
+### user_data size error during terraform plan
+
+```
+Error: expected length of user_data to be in the range (0 - 16384)
+```
+
+This package uses base64gzip() instead of base64encode() to compress
+user_data below the 16KB AWS limit. Ensure you're using v10.
+
+---
+
+## Destroy
+
+```bash
+terraform destroy
+```
+
+If destroy hangs on VPC (EIP/NAT ordering issue):
+```bash
+aws ec2 release-address --allocation-id <eip-alloc-id> --region <region>
+terraform destroy
+```
+
+---
+
+## Changelog
+
+### v10
+- Fixed traffic generator routes: removed non-existent /reports, added
+  /recurring_invoices, /series, /templates, /taxes (verified against live app)
+- Fixed cron: runs as ubuntu user, clears stale root cron on reinstall
+- Fixed log permissions: chmod 666 so ubuntu can write without sudo
+- Fixed AWS hairpin NAT: client always uses private IP 10.0.1.10
+- Added comprehensive verification, monitoring, and troubleshooting docs
+
+### v9
+- Fixed userdata-client.sh.tpl double-dollar escaping ($${app_lb_private_ip})
+  causing "unbound variable" crash before traffic generator ran
+- Fixed invoice-client.sh: removed hanging EIP reachability check
+- Enhanced login probe: multi-pattern CSRF, --data-urlencode, multi-page browsing
+
+### v8
+- Fixed double-dollar escaping in userdata-client.sh.tpl
+
+### v7
+- Fixed EC2 user_data 16KB limit: base64encode -> base64gzip for all instances
+- Fixed apt retry function recursion bug in all 9 embedded install scripts
+
+### v6
+- Fixed templatefile() wait variable conflict in all .tpl files
+- Added NAT Gateway race condition fix
+- Added VPC flow logs, health checks, SSH jump host SG rules

@@ -1,0 +1,72 @@
+# =============================================================================
+# Siwapp AWS Terraform - .gitignore
+# =============================================================================
+
+# -- Terraform State (NEVER commit - contains all secrets/IPs in plaintext) --
+*.tfstate
+*.tfstate.*
+*.tfstate.backup
+.terraform.tfstate.lock.info
+
+# -- Terraform Working Directory -----------------------------------------------
+.terraform/
+# Note: .terraform.lock.hcl is intentionally NOT ignored.
+# It pins provider versions for reproducible builds across teams.
+
+# -- Terraform Variable Overrides (may contain sensitive values) ---------------
+terraform.tfvars
+*.auto.tfvars
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# -- Generated SSH Keys (NEVER commit private keys) ---------------------------
+*.pem
+*.key
+*.pub
+id_rsa
+id_rsa.*
+id_ed25519
+id_ed25519.*
+
+# -- Terraform Plan Files ------------------------------------------------------
+*.tfplan
+*.plan
+
+# -- Crash / Debug Logs --------------------------------------------------------
+crash.log
+crash.*.log
+
+# -- macOS ---------------------------------------------------------------------
+.DS_Store
+.AppleDouble
+.LSOverride
+__MACOSX/
+
+# -- Windows -------------------------------------------------------------------
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# -- Linux ---------------------------------------------------------------------
+*~
+.nfs*
+
+# -- Editor / IDE --------------------------------------------------------------
+.idea/
+.vscode/
+*.swp
+*.swo
+*.orig
+.envrc
+
+# -- Environment / Secrets -----------------------------------------------------
+.env
+.env.*
+secrets.tfvars
+credentials.tfvars
+
+# -- Terraform Cloud / Enterprise ---------------------------------------------
+.terraformrc
+terraform.rc
