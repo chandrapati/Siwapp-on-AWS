@@ -293,13 +293,13 @@ resource "aws_instance" "app_lb" {
   # first boot; the EIP is associated after instance creation.
   # The SSL SAN will reflect the EIP in the output - re-run install if needed.
   user_data = base64gzip(templatefile("${path.module}/templates/userdata-app-lb.sh.tpl", {
-    script_content    = file("${path.module}/scripts/invoice-app-lb.sh")
-    hostname          = "invoice-app-lb"
-    app_lb_public_ip  = local.app_lb_ip   # EIP assigned post-boot; see README
-    app_lb_fqdn       = local.app_lb_fqdn
-    app1_ip           = local.app1_ip
-    app2_ip           = local.app2_ip
-    app3_ip           = local.app3_ip
+    script_content   = file("${path.module}/scripts/invoice-app-lb.sh")
+    hostname         = "invoice-app-lb"
+    app_lb_public_ip = local.app_lb_ip # EIP assigned post-boot; see README
+    app_lb_fqdn      = local.app_lb_fqdn
+    app1_ip          = local.app1_ip
+    app2_ip          = local.app2_ip
+    app3_ip          = local.app3_ip
   }))
 
   tags = merge(local.common_tags, { Name = "invoice-app-lb", Role = "app-loadbalancer" })
@@ -325,12 +325,12 @@ resource "aws_instance" "client" {
   }
 
   user_data = base64gzip(templatefile("${path.module}/templates/userdata-client.sh.tpl", {
-    script_content       = file("${path.module}/scripts/invoice-client.sh")
-    traffic_gen_content  = file("${path.module}/scripts/siwapp_client_generate_traffic.sh")
-    hostname             = "invoice-client"
-    my_ip                = local.client_ip
-    app_lb_eip           = aws_eip.app_lb.public_ip
-    app_lb_private_ip    = local.app_lb_ip
+    script_content      = file("${path.module}/scripts/invoice-client.sh")
+    traffic_gen_content = file("${path.module}/scripts/siwapp_client_generate_traffic.sh")
+    hostname            = "invoice-client"
+    my_ip               = local.client_ip
+    app_lb_eip          = aws_eip.app_lb.public_ip
+    app_lb_private_ip   = local.app_lb_ip
   }))
 
   # Wait for EIP, NAT Gateway + route table to be fully active before booting.

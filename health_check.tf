@@ -27,20 +27,20 @@ resource "null_resource" "health_check" {
     app_lb_id = aws_instance.app_lb.id
 
     # Stored for health check commands
-    key_file     = "${path.module}/${var.key_pair_name}.pem"
-    app_lb_eip   = aws_eip.app_lb.public_ip
-    db1_ip       = local.db1_ip
-    db2_ip       = local.db2_ip
-    db3_ip       = local.db3_ip
-    db_lb_ip     = local.db_lb_ip
-    app1_ip      = local.app1_ip
-    app2_ip      = local.app2_ip
-    app3_ip      = local.app3_ip
+    key_file   = "${path.module}/${var.key_pair_name}.pem"
+    app_lb_eip = aws_eip.app_lb.public_ip
+    db1_ip     = local.db1_ip
+    db2_ip     = local.db2_ip
+    db3_ip     = local.db3_ip
+    db_lb_ip   = local.db_lb_ip
+    app1_ip    = local.app1_ip
+    app2_ip    = local.app2_ip
+    app3_ip    = local.app3_ip
   }
 
   provisioner "local-exec" {
     interpreter = ["bash", "-c"]
-    command = <<-EOT
+    command     = <<-EOT
       KEY="${path.module}/${var.key_pair_name}.pem"
       APP_LB_EIP="${aws_eip.app_lb.public_ip}"
       LOG_FILE="/tmp/siwapp-health-$(date +%Y%m%d-%H%M%S).log"

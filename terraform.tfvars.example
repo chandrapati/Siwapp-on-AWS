@@ -7,13 +7,15 @@
 # =============================================================================
 # REQUIRED - Set this or terraform plan/apply will error
 # =============================================================================
-# Your real outbound IP - find it at https://whatismyip.com
-# Set this ONCE here and Terraform will never prompt you for it again.
+# Your real outbound IP(s) - find yours with:
+#   IPv4: curl -4 https://ifconfig.me
+#   IPv6: curl -6 https://ifconfig.me
 #
-# Single IP (recommended):  allowed_cidr = "203.0.113.45/32"
-# Office subnet:            allowed_cidr = "203.0.113.0/24"
-# Note: 0.0.0.0/0 is blocked by validation.
-allowed_cidr = "YOUR.IP.HERE/32"
+# IPv4 only:   allowed_cidrs = ["203.0.113.45/32"]
+# IPv6 only:   allowed_cidrs = ["2601:646:abcd::1/128"]
+# Dual-stack:  allowed_cidrs = ["203.0.113.45/32", "2601:646:abcd::1/128"]
+# Note: 0.0.0.0/0 and ::/0 are blocked by validation.
+allowed_cidrs = ["YOUR.IP.HERE/32"]
 
 # =============================================================================
 # General Settings

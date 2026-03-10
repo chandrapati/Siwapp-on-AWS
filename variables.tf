@@ -79,35 +79,41 @@ variable "key_pair_name" {
   default     = "siwapp-key"
 }
 
-# -- Access CIDR ---------------------------------------------------------------
+# -- Access CIDRs (IPv4 and/or IPv6) -------------------------------------------
 # Set this in terraform.tfvars - Terraform will never prompt if it is set there.
 #
 # Controls who can reach the App LB on ports 22 (SSH), 80 (HTTP), 443 (HTTPS).
 # Open ranges (0.0.0.0/0 and ::/0) are blocked by validation.
 #
 # To find your real outbound IP:
-#   Browser : https://whatismyip.com  (most reliable - use this one)
-#   Terminal: curl -s https://checkip.amazonaws.com
+#   IPv4: curl -4 https://ifconfig.me
+#   IPv6: curl -6 https://ifconfig.me
+#   Both: https://whatismyip.com
 #
 # Examples:
-#   allowed_cidr = "203.0.113.45/32"   # single IP  (recommended)
-#   allowed_cidr = "203.0.113.0/24"    # office subnet
+#   allowed_cidrs = ["203.0.113.45/32"]                                      # IPv4 only
+#   allowed_cidrs = ["2601:646:abcd::1/128"]                                 # IPv6 only
+#   allowed_cidrs = ["203.0.113.45/32", "2601:646:abcd::1/128"]              # dual-stack
 #
 # Default is empty - Terraform will error on plan/apply until you set it.
-# Set it once in terraform.tfvars and you will never be prompted again.
-variable "allowed_cidr" {
-  description = "CIDR for SSH/HTTP/HTTPS access to App LB. Set in terraform.tfvars. 0.0.0.0/0 and ::/0 are blocked."
-  type        = string
-  default     = ""
+variable "allowed_cidrs" {
+  description = "List of CIDRs (IPv4 and/or IPv6) for SSH/HTTP/HTTPS access. 0.0.0.0/0 and ::/0 are blocked."
+  type        = list(string)
+  default     = []
 
   validation {
-    condition     = var.allowed_cidr != "0.0.0.0/0" && var.allowed_cidr != "::/0"
-    error_message = "allowed_cidr cannot be 0.0.0.0/0 or ::/0. Use a specific IP, e.g. 203.0.113.45/32."
+    condition     = length(var.allowed_cidrs) > 0
+    error_message = "allowed_cidrs requires at least one entry, e.g. [\"203.0.113.45/32\"] or [\"2601:646:abcd::1/128\"]."
   }
 
   validation {
-    condition     = var.allowed_cidr == "" || can(cidrnetmask(var.allowed_cidr))
-    error_message = "allowed_cidr must be a valid CIDR block, e.g. 203.0.113.45/32 or 203.0.113.0/24."
+    condition     = !contains(var.allowed_cidrs, "0.0.0.0/0") && !contains(var.allowed_cidrs, "::/0")
+    error_message = "allowed_cidrs cannot contain 0.0.0.0/0 or ::/0. Use specific IPs."
+  }
+
+  validation {
+    condition     = alltrue([for cidr in var.allowed_cidrs : can(cidrhost(cidr, 0))])
+    error_message = "Each entry in allowed_cidrs must be a valid CIDR block, e.g. \"203.0.113.45/32\" or \"2601:646:abcd::1/128\"."
   }
 }
 

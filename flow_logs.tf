@@ -27,7 +27,7 @@ data "aws_region" "current" {}
 
 resource "aws_s3_bucket" "flow_logs" {
   bucket        = "siwapp-vpc-flow-logs-${data.aws_caller_identity.current.account_id}-${var.environment}"
-  force_destroy = true   # Allows terraform destroy to delete non-empty bucket
+  force_destroy = true # Allows terraform destroy to delete non-empty bucket
 
   tags = merge(local.common_tags, {
     Name    = "siwapp-vpc-flow-logs"
@@ -128,16 +128,16 @@ resource "aws_s3_bucket_policy" "flow_logs" {
         Resource = "${aws_s3_bucket.flow_logs.arn}/vpc-flow-logs/AWSLogs/${data.aws_caller_identity.current.account_id}/*"
         Condition = {
           StringEquals = {
-            "s3:x-amz-acl"     = "bucket-owner-full-control"
+            "s3:x-amz-acl"      = "bucket-owner-full-control"
             "aws:SourceAccount" = data.aws_caller_identity.current.account_id
           }
         }
       },
       {
-        Sid    = "DenyNonSSLRequests"
-        Effect = "Deny"
+        Sid       = "DenyNonSSLRequests"
+        Effect    = "Deny"
         Principal = "*"
-        Action   = "s3:*"
+        Action    = "s3:*"
         Resource = [
           aws_s3_bucket.flow_logs.arn,
           "${aws_s3_bucket.flow_logs.arn}/*"
@@ -149,10 +149,10 @@ resource "aws_s3_bucket_policy" "flow_logs" {
         }
       },
       {
-        Sid    = "DenyPublicAccess"
-        Effect = "Deny"
+        Sid       = "DenyPublicAccess"
+        Effect    = "Deny"
         Principal = "*"
-        Action   = "s3:*"
+        Action    = "s3:*"
         Resource = [
           aws_s3_bucket.flow_logs.arn,
           "${aws_s3_bucket.flow_logs.arn}/*"
@@ -176,7 +176,7 @@ resource "aws_s3_bucket_policy" "flow_logs" {
 
 resource "aws_flow_log" "siwapp_vpc" {
   vpc_id               = aws_vpc.siwapp.id
-  traffic_type         = "ALL"          # Capture ACCEPT and REJECT traffic
+  traffic_type         = "ALL" # Capture ACCEPT and REJECT traffic
   log_destination_type = "s3"
   log_destination      = "${aws_s3_bucket.flow_logs.arn}/vpc-flow-logs/"
 
@@ -227,10 +227,10 @@ resource "null_resource" "empty_flow_logs_bucket" {
 
   # DESTROY: empty bucket before terraform destroy deletes it
   provisioner "local-exec" {
-    when       = destroy
-    on_failure = continue   # Never block destroy even if cleanup fails
+    when        = destroy
+    on_failure  = continue # Never block destroy even if cleanup fails
     interpreter = ["bash", "-c"]
-    command = <<-EOT
+    command     = <<-EOT
       BUCKET="${self.triggers.bucket_name}"
       REGION="${self.triggers.region}"
 

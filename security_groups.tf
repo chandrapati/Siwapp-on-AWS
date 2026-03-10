@@ -13,27 +13,30 @@ resource "aws_security_group" "app_lb" {
   vpc_id      = aws_vpc.siwapp.id
 
   ingress {
-    description = "HTTP from allowed CIDR"
-    from_port   = 80
-    to_port     = 80
-    protocol    = "tcp"
-    cidr_blocks = [local.my_ip]
+    description      = "HTTP from allowed CIDRs"
+    from_port        = 80
+    to_port          = 80
+    protocol         = "tcp"
+    cidr_blocks      = local.my_cidrs_v4
+    ipv6_cidr_blocks = local.my_cidrs_v6
   }
 
   ingress {
-    description = "HTTPS from allowed CIDR"
-    from_port   = 443
-    to_port     = 443
-    protocol    = "tcp"
-    cidr_blocks = [local.my_ip]
+    description      = "HTTPS from allowed CIDRs"
+    from_port        = 443
+    to_port          = 443
+    protocol         = "tcp"
+    cidr_blocks      = local.my_cidrs_v4
+    ipv6_cidr_blocks = local.my_cidrs_v6
   }
 
   ingress {
-    description = "SSH from allowed CIDR"
-    from_port   = 22
-    to_port     = 22
-    protocol    = "tcp"
-    cidr_blocks = [local.my_ip]
+    description      = "SSH from allowed CIDRs"
+    from_port        = 22
+    to_port          = 22
+    protocol         = "tcp"
+    cidr_blocks      = local.my_cidrs_v4
+    ipv6_cidr_blocks = local.my_cidrs_v6
   }
 
   egress {
@@ -68,16 +71,15 @@ resource "aws_security_group" "app_node" {
     security_groups = [aws_security_group.app_lb.id]
   }
 
-  # SSH from home IP directly
   ingress {
-    description = "SSH from home"
-    from_port   = 22
-    to_port     = 22
-    protocol    = "tcp"
-    cidr_blocks = [local.my_ip]
+    description      = "SSH from home"
+    from_port        = 22
+    to_port          = 22
+    protocol         = "tcp"
+    cidr_blocks      = local.my_cidrs_v4
+    ipv6_cidr_blocks = local.my_cidrs_v6
   }
 
-  # SSH from App LB - enables jump-host access: ssh -A -J ubuntu@<EIP> ubuntu@10.0.2.30
   ingress {
     description     = "SSH from App LB jump host"
     from_port       = 22
@@ -111,14 +113,14 @@ resource "aws_security_group" "db_lb" {
   }
 
   ingress {
-    description = "SSH from home"
-    from_port   = 22
-    to_port     = 22
-    protocol    = "tcp"
-    cidr_blocks = [local.my_ip]
+    description      = "SSH from home"
+    from_port        = 22
+    to_port          = 22
+    protocol         = "tcp"
+    cidr_blocks      = local.my_cidrs_v4
+    ipv6_cidr_blocks = local.my_cidrs_v6
   }
 
-  # SSH from App LB - enables jump-host access via App LB
   ingress {
     description     = "SSH from App LB jump host"
     from_port       = 22
@@ -160,14 +162,14 @@ resource "aws_security_group" "db_node" {
   }
 
   ingress {
-    description = "SSH from home"
-    from_port   = 22
-    to_port     = 22
-    protocol    = "tcp"
-    cidr_blocks = [local.my_ip]
+    description      = "SSH from home"
+    from_port        = 22
+    to_port          = 22
+    protocol         = "tcp"
+    cidr_blocks      = local.my_cidrs_v4
+    ipv6_cidr_blocks = local.my_cidrs_v6
   }
 
-  # SSH from App LB - enables jump-host access via App LB
   ingress {
     description     = "SSH from App LB jump host"
     from_port       = 22
@@ -192,13 +194,13 @@ resource "aws_security_group" "client" {
   description = "Traffic generator client - outbound to App LB + SSH from home and App LB"
   vpc_id      = aws_vpc.siwapp.id
 
-  # SSH from home IP
   ingress {
-    description = "SSH from home"
-    from_port   = 22
-    to_port     = 22
-    protocol    = "tcp"
-    cidr_blocks = [local.my_ip]
+    description      = "SSH from home"
+    from_port        = 22
+    to_port          = 22
+    protocol         = "tcp"
+    cidr_blocks      = local.my_cidrs_v4
+    ipv6_cidr_blocks = local.my_cidrs_v6
   }
 
   egress {

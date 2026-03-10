@@ -38,25 +38,40 @@ NAT Gateway provides outbound internet for package installs.
 ## Prerequisites
 
 - Terraform >= 1.3
-- AWS CLI configured (aws configure)
-- Your public IP is auto-detected
+- AWS CLI configured (`aws configure`)
+- Your public IP (IPv4 and/or IPv6)
 
 ---
 
 ## Quick Start
 
 ```bash
-unzip siwapp-app-aws-v10.zip
 cd siwapp-app-aws-v10
 cp terraform.tfvars.example terraform.tfvars
-# Edit terraform.tfvars - set aws_region
+```
+
+Edit `terraform.tfvars` with your values:
+
+```hcl
+# Find your IPs:
+#   IPv4: curl -4 https://ifconfig.me
+#   IPv6: curl -6 https://ifconfig.me
+
+# IPv4 only
+allowed_cidrs = ["203.0.113.45/32"]
+
+# Dual-stack (IPv4 + IPv6)
+allowed_cidrs = ["203.0.113.45/32", "2601:646:abcd::1/128"]
+```
+
+```bash
 terraform init
 terraform plan
 terraform apply
 terraform output
 ```
 
-Deployment takes 25-35 minutes (Elixir compile on t3.micro is slow).
+Deployment takes 25-35 minutes (Elixir compile on t3.medium is slow).
 
 ---
 
@@ -64,14 +79,18 @@ Deployment takes 25-35 minutes (Elixir compile on t3.micro is slow).
 
 | Output | Description |
 |--------|-------------|
-| app_lb_public_ip | Public IP - open in browser |
-| siwapp_url_http | http://IP |
-| siwapp_url_https | https://IP (self-signed cert) |
-| ssh_app_lb | SSH command for app-lb |
-| ssh_app1_via_app_lb | SSH jump command for app1 |
-| ssh_client_via_app_lb | SSH jump command for client |
-| ssh_db1_via_app_lb | SSH jump command for db1 |
-| instance_private_ips | All private IPs |
+| `app_lb_public_ip` | Public IP — open in browser |
+| `siwapp_url_http` | `http://IP` |
+| `siwapp_url_https` | `https://IP` (self-signed cert) |
+| `ssh_app_lb` | SSH command for app-lb |
+| `ssh_app1_via_app_lb` | SSH jump command for app1 |
+| `ssh_client_via_app_lb` | SSH jump command for client |
+| `ssh_db1_via_app_lb` | SSH jump command for db1 |
+| `instance_private_ips` | All private IPs |
+| `your_allowed_cidrs` | CIDRs used in security group rules (IPv4 + IPv6) |
+| `flow_logs_s3_bucket` | S3 bucket name for VPC flow logs |
+| `flow_logs_view_command` | CLI command to list flow log files |
+| `key_pair_file` | Path to generated PEM key |
 
 ---
 
@@ -344,7 +363,24 @@ terraform destroy
 
 ---
 
+## Security Notes
+
+- **allowed_cidrs**: SSH/HTTP/HTTPS restricted to specific CIDRs — supports both IPv4 and IPv6 (no `0.0.0.0/0` or `::/0`)
+- **Dual-stack**: Security groups use `cidr_blocks` (IPv4) and `ipv6_cidr_blocks` (IPv6) in the same rules
+- **App-lb as bastion**: SSH to private instances via jump host
+- **EBS volumes**: gp3, encrypted at rest by default
+- **Flow logs**: Stored in a private S3 bucket with AES-256 encryption and lifecycle expiry
+- **DB passwords**: Hardcoded in scripts (`StrongDBPassword`, `ReplsiwappPass123`) — suitable for demo/dev only
+- **Self-signed SSL**: HAProxy and Nginx use self-signed certificates
+
+---
+
 ## Changelog
+
+### v11
+- Added IPv6 dual-stack support: `allowed_cidr` (string) replaced with `allowed_cidrs` (list)
+- Security groups now accept both IPv4 and IPv6 CIDRs simultaneously
+- Updated outputs, terraform.tfvars, and documentation
 
 ### v10
 - Fixed traffic generator routes: removed non-existent /reports, added

@@ -8,7 +8,7 @@ resource "aws_vpc" "siwapp" {
   cidr_block                       = var.vpc_cidr
   enable_dns_support               = true
   enable_dns_hostnames             = true
-  assign_generated_ipv6_cidr_block = false   # disable IPv6 on VPC
+  assign_generated_ipv6_cidr_block = false # disable IPv6 on VPC
 
   tags = merge(local.common_tags, { Name = "siwapp-vpc" })
 }
@@ -25,7 +25,7 @@ resource "aws_subnet" "public" {
   cidr_block              = var.public_subnet_cidr
   availability_zone       = var.availability_zone
   map_public_ip_on_launch = true
-  ipv6_native             = false   # IPv4 only
+  ipv6_native             = false # IPv4 only
 
   tags = merge(local.common_tags, { Name = "siwapp-public-subnet" })
 }
@@ -35,7 +35,7 @@ resource "aws_subnet" "private" {
   vpc_id            = aws_vpc.siwapp.id
   cidr_block        = var.private_subnet_cidr
   availability_zone = var.availability_zone
-  ipv6_native       = false   # IPv4 only
+  ipv6_native       = false # IPv4 only
 
   tags = merge(local.common_tags, { Name = "siwapp-private-subnet" })
 }

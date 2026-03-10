@@ -18,9 +18,9 @@ output "app_lb_public_ip" {
   value       = aws_eip.app_lb.public_ip
 }
 
-output "your_allowed_cidr" {
-  description = "CIDR used in security group ingress rules"
-  value       = var.allowed_cidr
+output "your_allowed_cidrs" {
+  description = "CIDRs used in security group ingress rules (IPv4 + IPv6)"
+  value       = var.allowed_cidrs
 }
 
 # -- SSH Commands --------------------------------------------------------------
@@ -97,7 +97,7 @@ output "flow_logs_view_command" {
 # -- Monitor Commands (for manual health checks) --------------------------------
 output "monitor_commands" {
   description = "Commands to manually check each node after deployment"
-  value = <<-EOT
+  value       = <<-EOT
     # Check install logs on any node:
     ssh -i ${var.key_pair_name}.pem -o IdentitiesOnly=yes ubuntu@${aws_eip.app_lb.public_ip}
     ssh -i ~/.ssh/${var.key_pair_name}.pem -o IdentitiesOnly=yes ubuntu@10.0.2.10   # db1
