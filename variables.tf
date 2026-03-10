@@ -79,32 +79,27 @@ variable "key_pair_name" {
   default     = "siwapp-key"
 }
 
+# -- Auto-detect IP ------------------------------------------------------------
+variable "auto_detect_ip" {
+  description = "Auto-detect your public IPv4 at plan/apply time via checkip.amazonaws.com. Eliminates manual IP updates."
+  type        = bool
+  default     = true
+}
+
 # -- Access CIDRs (IPv4 and/or IPv6) -------------------------------------------
-# Set this in terraform.tfvars - Terraform will never prompt if it is set there.
-#
-# Controls who can reach the App LB on ports 22 (SSH), 80 (HTTP), 443 (HTTPS).
-# Open ranges (0.0.0.0/0 and ::/0) are blocked by validation.
-#
-# To find your real outbound IP:
-#   IPv4: curl -4 https://ifconfig.me
-#   IPv6: curl -6 https://ifconfig.me
-#   Both: https://whatismyip.com
+# Extra CIDRs to allow in security groups, in addition to auto-detected IPv4.
+# Use this to add IPv6, a second office IP, or a colleague's IP.
+# When auto_detect_ip = true (default), your IPv4 is added automatically.
+# When auto_detect_ip = false, you must provide at least one entry here.
 #
 # Examples:
-#   allowed_cidrs = ["203.0.113.45/32"]                                      # IPv4 only
-#   allowed_cidrs = ["2601:646:abcd::1/128"]                                 # IPv6 only
-#   allowed_cidrs = ["203.0.113.45/32", "2601:646:abcd::1/128"]              # dual-stack
-#
-# Default is empty - Terraform will error on plan/apply until you set it.
+#   allowed_cidrs = []                                                        # auto-detect only
+#   allowed_cidrs = ["2601:646:abcd::1/128"]                                 # auto-detect IPv4 + manual IPv6
+#   allowed_cidrs = ["203.0.113.45/32", "2601:646:abcd::1/128"]              # specific CIDRs
 variable "allowed_cidrs" {
-  description = "List of CIDRs (IPv4 and/or IPv6) for SSH/HTTP/HTTPS access. 0.0.0.0/0 and ::/0 are blocked."
+  description = "Extra CIDRs (IPv4/IPv6) for SSH/HTTP/HTTPS access. Combined with auto-detected IP when auto_detect_ip = true."
   type        = list(string)
   default     = []
-
-  validation {
-    condition     = length(var.allowed_cidrs) > 0
-    error_message = "allowed_cidrs requires at least one entry, e.g. [\"203.0.113.45/32\"] or [\"2601:646:abcd::1/128\"]."
-  }
 
   validation {
     condition     = !contains(var.allowed_cidrs, "0.0.0.0/0") && !contains(var.allowed_cidrs, "::/0")

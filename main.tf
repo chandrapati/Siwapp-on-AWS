@@ -9,6 +9,10 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 5.0"
     }
+    http = {
+      source  = "hashicorp/http"
+      version = "~> 3.0"
+    }
     tls = {
       source  = "hashicorp/tls"
       version = "~> 4.0"
@@ -48,12 +52,27 @@ data "aws_ami" "ubuntu2404" {
 }
 
 ###############################################################################
+# Auto-detect public IPv4 (fetched at plan/apply time)
+###############################################################################
+data "http" "my_ipv4" {
+  count = var.auto_detect_ip ? 1 : 0
+  url   = "https://checkip.amazonaws.com"
+}
+
+###############################################################################
 # Locals - Fixed Private IPs & Derived Values
 ###############################################################################
 locals {
-  # Split allowed_cidrs into IPv4 and IPv6 lists for security group rules
-  my_cidrs_v4 = [for cidr in var.allowed_cidrs : cidr if can(regex("^\\d+\\.\\d+\\.\\d+\\.\\d+/", cidr))]
-  my_cidrs_v6 = [for cidr in var.allowed_cidrs : cidr if !can(regex("^\\d+\\.\\d+\\.\\d+\\.\\d+/", cidr))]
+  # Build effective CIDR list: auto-detected IPv4 + any manual entries
+  detected_ipv4 = var.auto_detect_ip ? "${trimspace(data.http.my_ipv4[0].response_body)}/32" : null
+  effective_cidrs = distinct(compact(concat(
+    var.auto_detect_ip ? [local.detected_ipv4] : [],
+    var.allowed_cidrs
+  )))
+
+  # Split into IPv4 and IPv6 for security group rules
+  my_cidrs_v4 = [for cidr in local.effective_cidrs : cidr if can(regex("^\\d+\\.\\d+\\.\\d+\\.\\d+/", cidr))]
+  my_cidrs_v6 = [for cidr in local.effective_cidrs : cidr if !can(regex("^\\d+\\.\\d+\\.\\d+\\.\\d+/", cidr))]
 
   # -- Private IPs (fixed assignments within the private subnet) --------------
   db1_ip    = "10.0.2.10" # PostgreSQL primary

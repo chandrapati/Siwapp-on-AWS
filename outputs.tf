@@ -18,9 +18,14 @@ output "app_lb_public_ip" {
   value       = aws_eip.app_lb.public_ip
 }
 
-output "your_allowed_cidrs" {
-  description = "CIDRs used in security group ingress rules (IPv4 + IPv6)"
-  value       = var.allowed_cidrs
+output "detected_ipv4" {
+  description = "Auto-detected public IPv4 (null if auto_detect_ip = false)"
+  value       = local.detected_ipv4
+}
+
+output "effective_cidrs" {
+  description = "All CIDRs used in security group ingress rules (auto-detected + manual)"
+  value       = local.effective_cidrs
 }
 
 # -- SSH Commands --------------------------------------------------------------

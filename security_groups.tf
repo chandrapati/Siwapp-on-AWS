@@ -47,6 +47,13 @@ resource "aws_security_group" "app_lb" {
   }
 
   tags = merge(local.common_tags, { Name = "siwapp-app-lb-sg" })
+
+  lifecycle {
+    precondition {
+      condition     = length(local.effective_cidrs) > 0
+      error_message = "No CIDRs available. Set auto_detect_ip = true or provide at least one entry in allowed_cidrs."
+    }
+  }
 }
 
 # -- App Node SG ---------------------------------------------------------------

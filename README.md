@@ -39,7 +39,7 @@ NAT Gateway provides outbound internet for package installs.
 
 - Terraform >= 1.3
 - AWS CLI configured (`aws configure`)
-- Your public IP (IPv4 and/or IPv6)
+- Internet access (IPv4 auto-detected at plan/apply time)
 
 ---
 
@@ -50,28 +50,27 @@ cd siwapp-app-aws-v10
 cp terraform.tfvars.example terraform.tfvars
 ```
 
-Edit `terraform.tfvars` with your values:
+Edit `terraform.tfvars` — set region and tags. IP detection is automatic:
 
 ```hcl
-# Find your IPs:
-#   IPv4: curl -4 https://ifconfig.me
-#   IPv6: curl -6 https://ifconfig.me
+# IPv4 is auto-detected from checkip.amazonaws.com — no manual IP needed.
+# Add extra CIDRs only if you need IPv6 or additional IPs:
+#   allowed_cidrs = ["2601:646:abcd::1/128"]
 
-# IPv4 only
-allowed_cidrs = ["203.0.113.45/32"]
-
-# Dual-stack (IPv4 + IPv6)
-allowed_cidrs = ["203.0.113.45/32", "2601:646:abcd::1/128"]
+aws_region = "us-east-1"
 ```
 
 ```bash
 terraform init
-terraform plan
+terraform plan    # shows your detected IP in the plan output
 terraform apply
-terraform output
+terraform output  # shows detected_ipv4 and effective_cidrs
 ```
 
 Deployment takes 25-35 minutes (Elixir compile on t3.medium is slow).
+
+Your public IPv4 is fetched automatically each time you run `terraform plan`
+or `terraform apply`. If you switch networks, just re-run — no file edits needed.
 
 ---
 
@@ -87,7 +86,8 @@ Deployment takes 25-35 minutes (Elixir compile on t3.medium is slow).
 | `ssh_client_via_app_lb` | SSH jump command for client |
 | `ssh_db1_via_app_lb` | SSH jump command for db1 |
 | `instance_private_ips` | All private IPs |
-| `your_allowed_cidrs` | CIDRs used in security group rules (IPv4 + IPv6) |
+| `detected_ipv4` | Auto-detected public IPv4 (from checkip.amazonaws.com) |
+| `effective_cidrs` | All CIDRs used in security groups (auto-detected + manual) |
 | `flow_logs_s3_bucket` | S3 bucket name for VPC flow logs |
 | `flow_logs_view_command` | CLI command to list flow log files |
 | `key_pair_file` | Path to generated PEM key |
@@ -365,8 +365,9 @@ terraform destroy
 
 ## Security Notes
 
-- **allowed_cidrs**: SSH/HTTP/HTTPS restricted to specific CIDRs — supports both IPv4 and IPv6 (no `0.0.0.0/0` or `::/0`)
-- **Dual-stack**: Security groups use `cidr_blocks` (IPv4) and `ipv6_cidr_blocks` (IPv6) in the same rules
+- **Auto-detect IP**: IPv4 fetched from `checkip.amazonaws.com` at each plan/apply — always current, never stale
+- **Dual-stack**: Security groups use `cidr_blocks` (IPv4) and `ipv6_cidr_blocks` (IPv6) — add IPv6 via `allowed_cidrs`
+- **No open ranges**: `0.0.0.0/0` and `::/0` are blocked by validation
 - **App-lb as bastion**: SSH to private instances via jump host
 - **EBS volumes**: gp3, encrypted at rest by default
 - **Flow logs**: Stored in a private S3 bucket with AES-256 encryption and lifecycle expiry
@@ -378,9 +379,11 @@ terraform destroy
 ## Changelog
 
 ### v11
-- Added IPv6 dual-stack support: `allowed_cidr` (string) replaced with `allowed_cidrs` (list)
-- Security groups now accept both IPv4 and IPv6 CIDRs simultaneously
-- Updated outputs, terraform.tfvars, and documentation
+- Auto-detect public IPv4 via `checkip.amazonaws.com` at plan/apply time (no manual IP updates)
+- Added `auto_detect_ip` variable (default true) to control auto-detection
+- Dual-stack: security groups accept both IPv4 and IPv6 CIDRs
+- `allowed_cidrs` now optional — used for extra CIDRs (IPv6, second office, etc.)
+- Added `detected_ipv4` and `effective_cidrs` outputs
 
 ### v10
 - Fixed traffic generator routes: removed non-existent /reports, added

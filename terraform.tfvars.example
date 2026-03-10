@@ -5,17 +5,18 @@
 # =============================================================================
 
 # =============================================================================
-# REQUIRED - Set this or terraform plan/apply will error
+# IP Access Control (auto-detect is ON by default)
 # =============================================================================
-# Your real outbound IP(s) - find yours with:
-#   IPv4: curl -4 https://ifconfig.me
-#   IPv6: curl -6 https://ifconfig.me
+# Your IPv4 is auto-detected from checkip.amazonaws.com at plan/apply time.
+# No manual updates needed when you switch networks.
 #
-# IPv4 only:   allowed_cidrs = ["203.0.113.45/32"]
-# IPv6 only:   allowed_cidrs = ["2601:646:abcd::1/128"]
-# Dual-stack:  allowed_cidrs = ["203.0.113.45/32", "2601:646:abcd::1/128"]
-# Note: 0.0.0.0/0 and ::/0 are blocked by validation.
-allowed_cidrs = ["YOUR.IP.HERE/32"]
+# Add extra CIDRs if needed (IPv6, second office, colleague):
+#   allowed_cidrs = ["2601:646:abcd::1/128"]
+#
+# To disable auto-detect and specify IPs manually:
+#   auto_detect_ip = false
+#   allowed_cidrs  = ["203.0.113.45/32", "2601:646:abcd::1/128"]
+allowed_cidrs = []
 
 # =============================================================================
 # General Settings
