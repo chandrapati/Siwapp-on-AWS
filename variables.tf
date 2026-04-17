@@ -86,16 +86,21 @@ variable "auto_detect_ip" {
   default     = true
 }
 
+variable "auto_detect_ipv6" {
+  description = "Auto-detect your public IPv6 at plan/apply time via api6.ipify.org. Enable only on networks with IPv6 connectivity."
+  type        = bool
+  default     = false
+}
+
 # -- Access CIDRs (IPv4 and/or IPv6) -------------------------------------------
-# Extra CIDRs to allow in security groups, in addition to auto-detected IPv4.
-# Use this to add IPv6, a second office IP, or a colleague's IP.
+# Extra CIDRs to allow in security groups, in addition to auto-detected IPs.
 # When auto_detect_ip = true (default), your IPv4 is added automatically.
-# When auto_detect_ip = false, you must provide at least one entry here.
+# When auto_detect_ipv6 = true, your IPv6 is also added automatically.
 #
 # Examples:
 #   allowed_cidrs = []                                                        # auto-detect only
-#   allowed_cidrs = ["2601:646:abcd::1/128"]                                 # auto-detect IPv4 + manual IPv6
-#   allowed_cidrs = ["203.0.113.45/32", "2601:646:abcd::1/128"]              # specific CIDRs
+#   allowed_cidrs = ["198.51.100.45/32"]                                     # auto-detect + colleague's IP
+#   allowed_cidrs = ["203.0.113.45/32", "2601:646:abcd::1/128"]              # specific CIDRs (no auto-detect)
 variable "allowed_cidrs" {
   description = "Extra CIDRs (IPv4/IPv6) for SSH/HTTP/HTTPS access. Combined with auto-detected IP when auto_detect_ip = true."
   type        = list(string)

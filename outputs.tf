@@ -23,6 +23,11 @@ output "detected_ipv4" {
   value       = local.detected_ipv4
 }
 
+output "detected_ipv6" {
+  description = "Auto-detected public IPv6 (null if auto_detect_ipv6 = false)"
+  value       = local.detected_ipv6
+}
+
 output "effective_cidrs" {
   description = "All CIDRs used in security group ingress rules (auto-detected + manual)"
   value       = local.effective_cidrs

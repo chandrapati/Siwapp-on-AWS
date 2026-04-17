@@ -52,21 +52,27 @@ data "aws_ami" "ubuntu2404" {
 }
 
 ###############################################################################
-# Auto-detect public IPv4 (fetched at plan/apply time)
+# Auto-detect public IPv4 and IPv6 (fetched at plan/apply time)
 ###############################################################################
 data "http" "my_ipv4" {
   count = var.auto_detect_ip ? 1 : 0
   url   = "https://checkip.amazonaws.com"
 }
 
+data "http" "my_ipv6" {
+  count = var.auto_detect_ipv6 ? 1 : 0
+  url   = "https://api6.ipify.org"
+}
+
 ###############################################################################
 # Locals - Fixed Private IPs & Derived Values
 ###############################################################################
 locals {
-  # Build effective CIDR list: auto-detected IPv4 + any manual entries
   detected_ipv4 = var.auto_detect_ip ? "${trimspace(data.http.my_ipv4[0].response_body)}/32" : null
+  detected_ipv6 = var.auto_detect_ipv6 ? "${trimspace(data.http.my_ipv6[0].response_body)}/128" : null
   effective_cidrs = distinct(compact(concat(
-    var.auto_detect_ip ? [local.detected_ipv4] : [],
+    var.auto_detect_ip   ? [local.detected_ipv4] : [],
+    var.auto_detect_ipv6 ? [local.detected_ipv6] : [],
     var.allowed_cidrs
   )))
 
