@@ -71,7 +71,7 @@ locals {
   detected_ipv4 = var.auto_detect_ip ? "${trimspace(data.http.my_ipv4[0].response_body)}/32" : null
   detected_ipv6 = var.auto_detect_ipv6 ? "${trimspace(data.http.my_ipv6[0].response_body)}/128" : null
   effective_cidrs = distinct(compact(concat(
-    var.auto_detect_ip   ? [local.detected_ipv4] : [],
+    var.auto_detect_ip ? [local.detected_ipv4] : [],
     var.auto_detect_ipv6 ? [local.detected_ipv6] : [],
     var.allowed_cidrs
   )))
@@ -92,6 +92,20 @@ locals {
   client_ip = "10.0.2.40" # Traffic generator client (private subnet)
 
   app_lb_fqdn = "invoice.siwapp.local"
+
+  # -- Hostnames (single source of truth) -------------------------------------
+  # Used for both the AWS `Name`/`Hostname` tags and the OS hostname injected
+  # into each instance's user-data. Keep these in sync with the script files
+  # under ./scripts and the role assignments in ec2.tf.
+  db1_hostname    = "invoice-db1"
+  db2_hostname    = "invoice-db2"
+  db3_hostname    = "invoice-db3"
+  db_lb_hostname  = "invoice-db-lb"
+  app1_hostname   = "invoice-app1"
+  app2_hostname   = "invoice-app2"
+  app3_hostname   = "invoice-app3"
+  app_lb_hostname = "invoice-app-lb"
+  client_hostname = "invoice-client"
 
   # Common tags applied to every resource
   common_tags = merge(var.extra_tags, {

@@ -36,7 +36,7 @@ resource "aws_instance" "db1" {
 
   user_data = base64gzip(templatefile("${path.module}/templates/userdata-db1.sh.tpl", {
     script_content = file("${path.module}/scripts/invoice-db1.sh")
-    hostname       = "invoice-db1"
+    hostname       = local.db1_hostname
     my_ip          = local.db1_ip
     db_lb_ip       = local.db_lb_ip
   }))
@@ -50,7 +50,11 @@ resource "aws_instance" "db1" {
     aws_route_table_association.private,
   ]
 
-  tags = merge(local.common_tags, { Name = "invoice-db1", Role = "db-primary" })
+  tags = merge(local.common_tags, {
+    Name     = local.db1_hostname
+    Hostname = local.db1_hostname
+    Role     = "db-primary"
+  })
 }
 
 # -- DB2 - Replica 2 -----------------------------------------------------------
@@ -71,7 +75,7 @@ resource "aws_instance" "db2" {
 
   user_data = base64gzip(templatefile("${path.module}/templates/userdata-db-replica.sh.tpl", {
     script_content = file("${path.module}/scripts/invoice-db2.sh")
-    hostname       = "invoice-db2"
+    hostname       = local.db2_hostname
     my_ip          = local.db2_ip
     db1_ip         = local.db1_ip
   }))
@@ -85,7 +89,11 @@ resource "aws_instance" "db2" {
     aws_route_table_association.private,
   ]
 
-  tags = merge(local.common_tags, { Name = "invoice-db2", Role = "db-replica" })
+  tags = merge(local.common_tags, {
+    Name     = local.db2_hostname
+    Hostname = local.db2_hostname
+    Role     = "db-replica"
+  })
 }
 
 # -- DB3 - Replica 3 -----------------------------------------------------------
@@ -106,7 +114,7 @@ resource "aws_instance" "db3" {
 
   user_data = base64gzip(templatefile("${path.module}/templates/userdata-db-replica.sh.tpl", {
     script_content = file("${path.module}/scripts/invoice-db3.sh")
-    hostname       = "invoice-db3"
+    hostname       = local.db3_hostname
     my_ip          = local.db3_ip
     db1_ip         = local.db1_ip
   }))
@@ -120,7 +128,11 @@ resource "aws_instance" "db3" {
     aws_route_table_association.private,
   ]
 
-  tags = merge(local.common_tags, { Name = "invoice-db3", Role = "db-replica" })
+  tags = merge(local.common_tags, {
+    Name     = local.db3_hostname
+    Hostname = local.db3_hostname
+    Role     = "db-replica"
+  })
 }
 
 ###############################################################################
@@ -144,7 +156,7 @@ resource "aws_instance" "db_lb" {
 
   user_data = base64gzip(templatefile("${path.module}/templates/userdata-db-lb.sh.tpl", {
     script_content = file("${path.module}/scripts/invoice-db-lb.sh")
-    hostname       = "invoice-db-lb"
+    hostname       = local.db_lb_hostname
     my_ip          = local.db_lb_ip
     db1_ip         = local.db1_ip
     db2_ip         = local.db2_ip
@@ -158,7 +170,11 @@ resource "aws_instance" "db_lb" {
     aws_route_table_association.private,
   ]
 
-  tags = merge(local.common_tags, { Name = "invoice-db-lb", Role = "db-loadbalancer" })
+  tags = merge(local.common_tags, {
+    Name     = local.db_lb_hostname
+    Hostname = local.db_lb_hostname
+    Role     = "db-loadbalancer"
+  })
 }
 
 ###############################################################################
@@ -183,7 +199,7 @@ resource "aws_instance" "app1" {
 
   user_data = base64gzip(templatefile("${path.module}/templates/userdata-app-node.sh.tpl", {
     script_content = file("${path.module}/scripts/invoice-app1.sh")
-    hostname       = "invoice-app1"
+    hostname       = local.app1_hostname
     my_ip          = local.app1_ip
     db_lb_ip       = local.db_lb_ip
   }))
@@ -197,7 +213,11 @@ resource "aws_instance" "app1" {
     aws_route_table_association.private,
   ]
 
-  tags = merge(local.common_tags, { Name = "invoice-app1", Role = "app-node" })
+  tags = merge(local.common_tags, {
+    Name     = local.app1_hostname
+    Hostname = local.app1_hostname
+    Role     = "app-node"
+  })
 }
 
 # -- App2 ----------------------------------------------------------------------
@@ -218,7 +238,7 @@ resource "aws_instance" "app2" {
 
   user_data = base64gzip(templatefile("${path.module}/templates/userdata-app-node.sh.tpl", {
     script_content = file("${path.module}/scripts/invoice-app2.sh")
-    hostname       = "invoice-app2"
+    hostname       = local.app2_hostname
     my_ip          = local.app2_ip
     db_lb_ip       = local.db_lb_ip
   }))
@@ -232,7 +252,11 @@ resource "aws_instance" "app2" {
     aws_route_table_association.private,
   ]
 
-  tags = merge(local.common_tags, { Name = "invoice-app2", Role = "app-node" })
+  tags = merge(local.common_tags, {
+    Name     = local.app2_hostname
+    Hostname = local.app2_hostname
+    Role     = "app-node"
+  })
 }
 
 # -- App3 ----------------------------------------------------------------------
@@ -253,7 +277,7 @@ resource "aws_instance" "app3" {
 
   user_data = base64gzip(templatefile("${path.module}/templates/userdata-app-node.sh.tpl", {
     script_content = file("${path.module}/scripts/invoice-app3.sh")
-    hostname       = "invoice-app3"
+    hostname       = local.app3_hostname
     my_ip          = local.app3_ip
     db_lb_ip       = local.db_lb_ip
   }))
@@ -267,7 +291,11 @@ resource "aws_instance" "app3" {
     aws_route_table_association.private,
   ]
 
-  tags = merge(local.common_tags, { Name = "invoice-app3", Role = "app-node" })
+  tags = merge(local.common_tags, {
+    Name     = local.app3_hostname
+    Hostname = local.app3_hostname
+    Role     = "app-node"
+  })
 }
 
 ###############################################################################
@@ -294,7 +322,7 @@ resource "aws_instance" "app_lb" {
   # The SSL SAN will reflect the EIP in the output - re-run install if needed.
   user_data = base64gzip(templatefile("${path.module}/templates/userdata-app-lb.sh.tpl", {
     script_content   = file("${path.module}/scripts/invoice-app-lb.sh")
-    hostname         = "invoice-app-lb"
+    hostname         = local.app_lb_hostname
     app_lb_public_ip = local.app_lb_ip # EIP assigned post-boot; see README
     app_lb_fqdn      = local.app_lb_fqdn
     app1_ip          = local.app1_ip
@@ -302,7 +330,11 @@ resource "aws_instance" "app_lb" {
     app3_ip          = local.app3_ip
   }))
 
-  tags = merge(local.common_tags, { Name = "invoice-app-lb", Role = "app-loadbalancer" })
+  tags = merge(local.common_tags, {
+    Name     = local.app_lb_hostname
+    Hostname = local.app_lb_hostname
+    Role     = "app-loadbalancer"
+  })
 }
 
 ###############################################################################
@@ -327,7 +359,7 @@ resource "aws_instance" "client" {
   user_data = base64gzip(templatefile("${path.module}/templates/userdata-client.sh.tpl", {
     script_content      = file("${path.module}/scripts/invoice-client.sh")
     traffic_gen_content = file("${path.module}/scripts/siwapp_client_generate_traffic.sh")
-    hostname            = "invoice-client"
+    hostname            = local.client_hostname
     my_ip               = local.client_ip
     app_lb_eip          = aws_eip.app_lb.public_ip
     app_lb_private_ip   = local.app_lb_ip
@@ -340,5 +372,9 @@ resource "aws_instance" "client" {
     aws_route_table_association.private,
   ]
 
-  tags = merge(local.common_tags, { Name = "invoice-client", Role = "traffic-generator" })
+  tags = merge(local.common_tags, {
+    Name     = local.client_hostname
+    Hostname = local.client_hostname
+    Role     = "traffic-generator"
+  })
 }
