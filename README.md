@@ -35,6 +35,11 @@ NAT Gateway provides outbound internet for package installs.
 
 ---
 
+## What's New in This Build
+
+- **Dual-scheme traffic generator.** The client EC2 now runs each cron tick over **both HTTP and HTTPS**, executing a full SIWAPP user journey per scheme: login (CSRF flow) → browse `/invoices`, `/invoices/new`, `/customers`, `/recurring_invoices`, `/series`, `/templates`, `/taxes` → POST a draft invoice. This gives CSW agents both cleartext and TLS flow visibility from the same client, plus a richer ADM dependency graph and continuous DB write traffic. Script: [`scripts/siwapp_client_generate_traffic.sh`](./scripts/siwapp_client_generate_traffic.sh).
+- **IPv6 auto-detect (graceful).** Set `auto_detect_ipv6 = true` in `terraform.tfvars` and your host's public IPv6 is added to the security group rules alongside your IPv4/32 (AWS SG natively splits `cidr_blocks` / `ipv6_cidr_blocks`). Detection is graceful: on v4-only networks the v6 lookup returns empty and is silently dropped — your `terraform plan` will never break because v6 wasn't reachable today. Manual CIDRs (v4 or v6) can still be appended via `allowed_cidrs`.
+
 ## Prerequisites
 
 - Terraform >= 1.3

@@ -2,19 +2,31 @@
 ###############################################################################
 # siwapp_client_generate_traffic.sh
 #
-# Installs a cron-based login probe that:
-#   1. Logs in to Siwapp as demo@example.com / secretsecret
-#   2. Visits all main pages: invoices, customers, recurring_invoices,
-#      series, templates, taxes, invoices/new
-#   3. Creates a draft invoice each run
-#   4. Runs every minute via cron
-#   5. Logs to /var/log/login_probe.log
+# Merge of:
+#   - SIWAPP Orchestration Script's dual-scheme probe (HTTP + HTTPS)
+#   - v10's rich page browsing + draft-invoice POST
+#
+# Each cron iteration runs the probe TWICE per minute, once over HTTP and
+# once over HTTPS. Each pass:
+#   1. GET  /users/log_in  -> extract CSRF
+#   2. POST /users/log_in  -> authenticate as demo seed user
+#   3. GET  /invoices, /invoices/new, /customers, /recurring_invoices,
+#          /series, /templates, /taxes
+#   4. POST /invoices  -> create a draft invoice
+#
+# Result: CSW sees cleartext (port 80) AND TLS (port 443) flows from
+# client -> app-lb -> app nodes -> db-lb -> db nodes, plus the full app
+# dependency map and DB write traffic for ADM.
 #
 # Usage: sudo bash siwapp_client_generate_traffic.sh <IP-or-hostname>
 #
+# Optional env overrides (default to SIWAPP demo seed account):
+#   SIWAPP_EMAIL    (default: demo@example.com)
+#   SIWAPP_PASSWORD (default: secretsecret)
+#
 # NOTE: Always use the App LB *private* IP (e.g. 10.0.1.10) when running
-# from inside the VPC. AWS does not allow instances to reach each other via
-# the public/Elastic IP from within the same VPC (hairpin NAT limitation).
+# from inside the VPC. Cloud providers usually don't hairpin the public IP
+# from the same VNet/VPC.
 ###############################################################################
 set -e
 
@@ -30,20 +42,18 @@ fi
 
 echo "[+] Installing login probe for target: $TARGET"
 
+# -----------------------------------------------------------------------------
+# Worker script (runs every cron tick)
+# -----------------------------------------------------------------------------
 sudo tee "$INSTALL_PATH" > /dev/null << 'EOF'
 #!/usr/bin/env bash
 TARGET="$1"
-EMAIL="demo@example.com"
-PASSWORD="secretsecret"
+EMAIL="${SIWAPP_EMAIL:-demo@example.com}"
+PASSWORD="${SIWAPP_PASSWORD:-secretsecret}"
 LOG_FILE="/var/log/login_probe.log"
-BASE_URL="http://${TARGET}"
 
 timestamp() { date '+%Y-%m-%d %H:%M:%S'; }
 log() { echo "[$(timestamp)] $1" | tee -a "$LOG_FILE"; }
-
-TMPDIR=$(mktemp -d)
-COOKIE="$TMPDIR/cookies.txt"
-LOGIN_HTML="$TMPDIR/login.html"
 
 extract_csrf() {
   local file="$1"
@@ -53,80 +63,106 @@ extract_csrf() {
   token=$(grep -oP '<meta name="csrf-token" content="\K[^"]+' "$file" 2>/dev/null || true)
   if [[ -n "$token" ]]; then echo "$token"; return; fi
   token=$(grep -oP '<meta content="\K[^"]+(?=" name="csrf-token")' "$file" 2>/dev/null || true)
-  if [[ -n "$token" ]]; then echo "$token"; return; fi
-  echo ""
+  echo "$token"
 }
 
-log "===== Run started ====="
+# One full probe pass over a single scheme (http|https)
+run_pass() {
+  local SCHEME="$1"
+  local BASE_URL="${SCHEME}://${TARGET}"
+  local TMP
+  TMP=$(mktemp -d)
+  local COOKIE="$TMP/cookies.txt"
+  local LOGIN_HTML="$TMP/login.html"
+  local CURL_OPTS=("-s")
+  if [[ "$SCHEME" == "https" ]]; then
+    # self-signed cert in lab
+    CURL_OPTS+=("-k")
+  fi
 
-log "GET /users/log_in"
-curl -s -c "$COOKIE" "${BASE_URL}/users/log_in" -o "$LOGIN_HTML" 2>/dev/null
+  log "[$SCHEME] GET /users/log_in"
+  curl "${CURL_OPTS[@]}" -c "$COOKIE" "${BASE_URL}/users/log_in" -o "$LOGIN_HTML" 2>/dev/null || true
 
-CSRF=$(extract_csrf "$LOGIN_HTML")
-if [[ -z "$CSRF" ]]; then
-  log "FAIL - CSRF extraction failed"
-  grep -i 'csrf\|input' "$LOGIN_HTML" | head -5 >> "$LOG_FILE" 2>/dev/null || true
-  rm -rf "$TMPDIR"
-  exit 1
-fi
-log "CSRF OK length=${#CSRF}"
+  local CSRF
+  CSRF=$(extract_csrf "$LOGIN_HTML")
+  if [[ -z "$CSRF" ]]; then
+    log "[$SCHEME] FAIL - CSRF extraction failed (target unreachable on $SCHEME?)"
+    rm -rf "$TMP"
+    return 0
+  fi
+  log "[$SCHEME] CSRF OK length=${#CSRF}"
 
-log "POST /users/log_in"
-LOGIN_STATUS=$(curl -s \
-  -b "$COOKIE" -c "$COOKIE" \
-  -o /dev/null -w "%{http_code}" \
-  -X POST "${BASE_URL}/users/log_in" \
-  -H "Content-Type: application/x-www-form-urlencoded" \
-  --data-urlencode "_csrf_token=${CSRF}" \
-  --data-urlencode "user[email]=${EMAIL}" \
-  --data-urlencode "user[password]=${PASSWORD}" \
-  --data-urlencode "user[remember_me]=false" 2>/dev/null)
-log "Login status: $LOGIN_STATUS"
-
-if [[ "$LOGIN_STATUS" != "302" && "$LOGIN_STATUS" != "200" ]]; then
-  log "FAIL - login rejected with status $LOGIN_STATUS"
-  rm -rf "$TMPDIR"
-  exit 1
-fi
-
-log "Login OK - browsing pages"
-
-for path in /invoices /invoices/new /customers /recurring_invoices /series /templates /taxes; do
-  S=$(curl -s -b "$COOKIE" -c "$COOKIE" -o /dev/null -w "%{http_code}" "${BASE_URL}${path}" 2>/dev/null)
-  log "  GET ${path} -> $S"
-  sleep 1
-done
-
-log "POST new draft invoice"
-NEW_HTML="$TMPDIR/new.html"
-curl -s -b "$COOKIE" -c "$COOKIE" "${BASE_URL}/invoices/new" -o "$NEW_HTML" 2>/dev/null
-INV_CSRF=$(extract_csrf "$NEW_HTML")
-if [[ -n "$INV_CSRF" ]]; then
-  CS=$(curl -s -b "$COOKIE" -c "$COOKIE" \
+  local LOGIN_STATUS
+  LOGIN_STATUS=$(curl "${CURL_OPTS[@]}" \
+    -b "$COOKIE" -c "$COOKIE" \
     -o /dev/null -w "%{http_code}" \
-    -X POST "${BASE_URL}/invoices" \
+    -X POST "${BASE_URL}/users/log_in" \
     -H "Content-Type: application/x-www-form-urlencoded" \
-    --data-urlencode "_csrf_token=${INV_CSRF}" \
-    --data-urlencode "invoice[name]=TrafficTest-$(date +%s)" \
-    --data-urlencode "invoice[status]=draft" 2>/dev/null)
-  log "  POST /invoices -> $CS"
-else
-  log "  Skipping invoice create - no CSRF on new form"
-fi
+    --data-urlencode "_csrf_token=${CSRF}" \
+    --data-urlencode "user[email]=${EMAIL}" \
+    --data-urlencode "user[password]=${PASSWORD}" \
+    --data-urlencode "user[remember_me]=false" 2>/dev/null || echo "000")
+  log "[$SCHEME] POST /users/log_in -> $LOGIN_STATUS"
 
+  if [[ "$LOGIN_STATUS" != "302" && "$LOGIN_STATUS" != "200" ]]; then
+    log "[$SCHEME] FAIL - login rejected (status $LOGIN_STATUS)"
+    rm -rf "$TMP"
+    return 0
+  fi
+
+  log "[$SCHEME] Browsing app pages"
+  local path S
+  for path in /invoices /invoices/new /customers /recurring_invoices /series /templates /taxes; do
+    S=$(curl "${CURL_OPTS[@]}" -b "$COOKIE" -c "$COOKIE" \
+      -o /dev/null -w "%{http_code}" \
+      "${BASE_URL}${path}" 2>/dev/null || echo "000")
+    log "[$SCHEME]   GET ${path} -> $S"
+    sleep 1
+  done
+
+  log "[$SCHEME] POST new draft invoice"
+  local NEW_HTML="$TMP/new.html"
+  curl "${CURL_OPTS[@]}" -b "$COOKIE" -c "$COOKIE" \
+    "${BASE_URL}/invoices/new" -o "$NEW_HTML" 2>/dev/null || true
+  local INV_CSRF
+  INV_CSRF=$(extract_csrf "$NEW_HTML")
+  if [[ -n "$INV_CSRF" ]]; then
+    local CS
+    CS=$(curl "${CURL_OPTS[@]}" -b "$COOKIE" -c "$COOKIE" \
+      -o /dev/null -w "%{http_code}" \
+      -X POST "${BASE_URL}/invoices" \
+      -H "Content-Type: application/x-www-form-urlencoded" \
+      --data-urlencode "_csrf_token=${INV_CSRF}" \
+      --data-urlencode "invoice[name]=TrafficTest-${SCHEME}-$(date +%s)" \
+      --data-urlencode "invoice[status]=draft" 2>/dev/null || echo "000")
+    log "[$SCHEME]   POST /invoices -> $CS"
+  else
+    log "[$SCHEME]   Skipping invoice create - no CSRF on new form"
+  fi
+
+  rm -rf "$TMP"
+}
+
+log "===== Run started (target=${TARGET}) ====="
+run_pass "http"
+run_pass "https"
 log "===== Run finished ====="
-rm -rf "$TMPDIR"
 EOF
 
 sudo chmod +x "$INSTALL_PATH"
 sudo touch "$LOG_FILE"
-sudo chmod 666 "$LOG_FILE"
+sudo chmod 644 "$LOG_FILE"
 
+# -----------------------------------------------------------------------------
+# Safe cron install: preserve other entries, replace only our tagged block
+# -----------------------------------------------------------------------------
 echo "[+] Installing cron job (every 1 minute)"
-sudo crontab -r 2>/dev/null || true
-
 TMPCRON=$(mktemp)
-crontab -l 2>/dev/null | grep -v "$CRON_TAG" | grep -v "login_probe" > "$TMPCRON" || true
+# Drop any prior LOGIN_PROBE_CRON entries and any direct login_probe.sh entries
+crontab -l 2>/dev/null \
+  | grep -v "$CRON_TAG" \
+  | grep -v "login_probe" \
+  > "$TMPCRON" || true
 echo "$CRON_TAG" >> "$TMPCRON"
 echo "* * * * * $INSTALL_PATH $TARGET >> $LOG_FILE 2>&1" >> "$TMPCRON"
 crontab "$TMPCRON"
@@ -138,7 +174,7 @@ echo ""
 echo "[+] Installation complete"
 echo "[+] Script   : $INSTALL_PATH"
 echo "[+] Log file : $LOG_FILE"
-echo "[+] Schedule : Every 1 minute"
+echo "[+] Schedule : Every 1 minute (HTTP + HTTPS each tick)"
 echo ""
 echo "Monitor: tail -f $LOG_FILE"
-echo "Test:    $INSTALL_PATH $TARGET"
+echo "Test:    sudo $INSTALL_PATH $TARGET"

@@ -13,6 +13,10 @@ terraform {
       source  = "hashicorp/http"
       version = "~> 3.0"
     }
+    external = {
+      source  = "hashicorp/external"
+      version = "~> 2.3"
+    }
     tls = {
       source  = "hashicorp/tls"
       version = "~> 4.0"
@@ -53,15 +57,28 @@ data "aws_ami" "ubuntu2404" {
 
 ###############################################################################
 # Auto-detect public IPv4 and IPv6 (fetched at plan/apply time)
+#
+# IPv4: hard fetch via data.http - your machine almost certainly has v4.
+# IPv6: graceful fetch via data.external - returns empty string on v4-only
+#       networks so terraform plan never breaks just because v6 wasn't
+#       reachable from this host today.
 ###############################################################################
 data "http" "my_ipv4" {
   count = var.auto_detect_ip ? 1 : 0
   url   = "https://checkip.amazonaws.com"
 }
 
-data "http" "my_ipv6" {
-  count = var.auto_detect_ipv6 ? 1 : 0
-  url   = "https://api6.ipify.org"
+data "external" "my_ipv6" {
+  count   = var.auto_detect_ipv6 ? 1 : 0
+  program = ["bash", "-c", <<-EOT
+    IPV6=$(curl -s --max-time 5 -6 https://api6.ipify.org 2>/dev/null || true)
+    if [[ "$IPV6" == *:* ]]; then
+      printf '{"ipv6":"%s"}\n' "$IPV6"
+    else
+      printf '{"ipv6":""}\n'
+    fi
+  EOT
+  ]
 }
 
 ###############################################################################
@@ -69,10 +86,14 @@ data "http" "my_ipv6" {
 ###############################################################################
 locals {
   detected_ipv4 = var.auto_detect_ip ? "${trimspace(data.http.my_ipv4[0].response_body)}/32" : null
-  detected_ipv6 = var.auto_detect_ipv6 ? "${trimspace(data.http.my_ipv6[0].response_body)}/128" : null
+  detected_ipv6 = (
+    var.auto_detect_ipv6 && data.external.my_ipv6[0].result.ipv6 != ""
+    ? "${data.external.my_ipv6[0].result.ipv6}/128"
+    : null
+  )
   effective_cidrs = distinct(compact(concat(
     var.auto_detect_ip ? [local.detected_ipv4] : [],
-    var.auto_detect_ipv6 ? [local.detected_ipv6] : [],
+    local.detected_ipv6 != null ? [local.detected_ipv6] : [],
     var.allowed_cidrs
   )))
 
