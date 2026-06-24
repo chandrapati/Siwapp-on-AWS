@@ -1,5 +1,7 @@
 # Siwapp Invoice App — AWS Multi-Tier Deployment (v10)
 
+![Visitors](https://visitor-badge.laobi.icu/badge?page_id=chandrapati.Siwapp-on-AWS&left_text=visitors)
+
 Terraform package for deploying Siwapp (open-source invoicing app) on AWS across
 a fully private multi-tier architecture with HAProxy load balancers, PostgreSQL
 primary-replica replication, and an automated traffic generator.
