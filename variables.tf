@@ -145,5 +145,5 @@ variable "enable_flow_logs" {
 variable "flow_logs_retention_days" {
   description = "Days to retain VPC flow logs in S3 before auto-expiry"
   type        = number
-  default     = 30
+  default     = 7
 }

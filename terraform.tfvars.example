@@ -55,4 +55,4 @@ extra_tags = {
 # VPC Flow Logs
 # =============================================================================
 enable_flow_logs         = true
-flow_logs_retention_days = 30   # Auto-expire logs after 30 days
+flow_logs_retention_days = 7    # Auto-expire logs after 7 days (CSW POV default)
