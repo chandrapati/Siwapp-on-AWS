@@ -6,6 +6,8 @@ Terraform package for deploying Siwapp (open-source invoicing app) on AWS across
 a fully private multi-tier architecture with HAProxy load balancers, PostgreSQL
 primary-replica replication, and an automated traffic generator.
 
+# **Flow logs missing in CSW or S3?** See [`docs/FLOW-LOGS-TROUBLESHOOTING.md`](./docs/FLOW-LOGS-TROUBLESHOOTING.md) and run `bash scripts/verify-flow-logs.sh`.
+
 **Database trouble after deploy?** See the step-by-step guide in [`docs/DB-Troubleshooting-Guide.md`](./docs/DB-Troubleshooting-Guide.md) ([HTML](./docs/DB-Troubleshooting-Guide.html)). Install logs on DB nodes also print this link at the end of `/var/log/siwapp-install.log`.
 
 ---

@@ -104,6 +104,21 @@ output "flow_logs_view_command" {
   value       = "aws s3 ls s3://${aws_s3_bucket.flow_logs.id}/vpc-flow-logs/ --recursive --human-readable | tail -20"
 }
 
+output "flow_logs_s3_prefix" {
+  description = "S3 key prefix where AWS delivers flow log objects"
+  value       = "vpc-flow-logs/AWSLogs/${data.aws_caller_identity.current.account_id}/vpcflowlogs/${data.aws_region.current.name}/"
+}
+
+output "csw_flow_log_bucket_name" {
+  description = "S3 bucket name to enter in CSW AWS connector Flow Log Ingestion for this VPC"
+  value       = aws_s3_bucket.flow_logs.id
+}
+
+output "verify_flow_logs_command" {
+  description = "Run local diagnostic for S3 delivery and CSW-ready log format"
+  value       = "bash scripts/verify-flow-logs.sh"
+}
+
 # -- Monitor Commands (for manual health checks) --------------------------------
 output "monitor_commands" {
   description = "Commands to manually check each node after deployment"
