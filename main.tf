@@ -69,7 +69,7 @@ data "http" "my_ipv4" {
 }
 
 data "external" "my_ipv6" {
-  count   = var.auto_detect_ipv6 ? 1 : 0
+  count = var.auto_detect_ipv6 ? 1 : 0
   program = ["bash", "-c", <<-EOT
     IPV6=$(curl -s --max-time 5 -6 https://api6.ipify.org 2>/dev/null || true)
     if [[ "$IPV6" == *:* ]]; then
@@ -127,6 +127,10 @@ locals {
   app3_hostname   = "invoice-app3"
   app_lb_hostname = "invoice-app-lb"
   client_hostname = "invoice-client"
+
+  # CSW AWS connector — required VPC flow log fields (plain-text, S3).
+  # Ref: CSW AWS Connector Guide §3.2 / configure flow logs CLI example.
+  csw_vpc_flow_log_format = "$${version} $${srcaddr} $${dstaddr} $${srcport} $${dstport} $${protocol} $${packets} $${bytes} $${start} $${end} $${action} $${tcp-flags} $${interface-id} $${log-status} $${flow-direction} $${pkt-srcaddr} $${pkt-dstaddr}"
 
   # Common tags applied to every resource
   common_tags = merge(var.extra_tags, {

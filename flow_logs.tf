@@ -176,29 +176,19 @@ resource "aws_s3_bucket_policy" "flow_logs" {
 
 resource "aws_flow_log" "siwapp_vpc" {
   vpc_id               = aws_vpc.siwapp.id
-  traffic_type         = "ALL" # Capture ACCEPT and REJECT traffic
+  traffic_type         = "ALL" # CSW requires ACCEPT and REJECT
   log_destination_type = "s3"
   log_destination      = "${aws_s3_bucket.flow_logs.arn}/vpc-flow-logs/"
 
+  # Cisco Secure Workload AWS connector required fields (version, pkt-src/dst for NAT).
+  log_format = local.csw_vpc_flow_log_format
 
-  # Custom log format - 14 required fields for Siwapp VPC traffic analysis:
-  #   srcaddr       - Source IP address
-  #   dstaddr       - Destination IP address
-  #   srcport       - Source port
-  #   dstport       - Destination port
-  #   protocol      - IANA protocol number (6=TCP, 17=UDP, 1=ICMP)
-  #   packets       - Number of packets transferred
-  #   bytes         - Number of bytes transferred
-  #   start         - Flow start time (Unix epoch)
-  #   end           - Flow end time (Unix epoch)
-  #   action        - ACCEPT or REJECT (security group / NACL decision)
-  #   log-status    - OK, NODATA, or SKIPDATA
-  #   interface-id  - Network interface ID (eni-xxxxxxxx)
-  #   tcp-flags     - Bitmask: SYN=2, SYN-ACK=18, FIN=1, RST=4
-  #   flow-direction - ingress or egress relative to the network interface
-  log_format = "$${srcaddr} $${dstaddr} $${srcport} $${dstport} $${protocol} $${packets} $${bytes} $${start} $${end} $${action} $${log-status} $${interface-id} $${tcp-flags} $${flow-direction}"
+  destination_options {
+    file_format                = "plain-text"
+    hive_compatible_partitions = false
+    per_hour_partition         = true # CSW supports hourly partitions
+  }
 
-  # Deliver logs every 1 minute (options: 60 or 600 seconds)
   max_aggregation_interval = 60
 
   tags = merge(local.common_tags, {

@@ -333,6 +333,25 @@ sudo -u postgres psql -c "SELECT pg_is_in_recovery();"   # returns false
 sudo -u postgres psql -c "SELECT pg_is_in_recovery();"   # returns true
 ```
 
+### VPC Flow Logs (CSW connector)
+
+Flow logs publish to a **private S3 bucket** as **plain text** with the
+**Cisco Secure Workload AWS connector** field set (`version`, `pkt-srcaddr`,
+`pkt-dstaddr`, `flow-direction`, `log-status`, etc.). `traffic_type = ALL`
+captures ACCEPT and REJECT.
+
+```bash
+terraform output flow_logs_s3_bucket
+terraform output flow_logs_view_command
+
+# Verify CSW field header in latest gzip log
+BUCKET=$(terraform output -raw flow_logs_s3_bucket)
+KEY=$(aws s3 ls "s3://${BUCKET}/vpc-flow-logs/" --recursive | tail -1 | awk '{print $4}')
+aws s3 cp "s3://${BUCKET}/${KEY}" - | gunzip -c | head -1
+```
+
+Configure the CSW AWS connector to ingest from this bucket (S3 destination only).
+
 ---
 
 ## Troubleshooting
@@ -468,6 +487,7 @@ terraform destroy
 - Added [`docs/DB-Troubleshooting-Guide.md`](./docs/DB-Troubleshooting-Guide.md) — customer runbook for PostgreSQL tier (log checks, verification, manual fixes)
 - DB install logs now include troubleshooting commands and link to the guide
 - **Configurable traffic generator cron** — `traffic_cron_schedule` Terraform variable (default every minute); `SIWAPP_CRON_SCHEDULE` env / 2nd CLI arg on install script; cron always installed for `ubuntu` user
+- **CSW-compatible VPC flow logs** — custom `log_format` with `pkt-srcaddr`/`pkt-dstaddr`, plain-text S3 delivery, hourly partitions
 
 ### v11
 - Auto-detect public IPv4 via `checkip.amazonaws.com` at plan/apply time (no manual IP updates)
