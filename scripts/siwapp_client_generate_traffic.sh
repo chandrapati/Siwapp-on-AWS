@@ -6,8 +6,8 @@
 #   - SIWAPP Orchestration Script's dual-scheme probe (HTTP + HTTPS)
 #   - v10's rich page browsing + draft-invoice POST
 #
-# Each cron iteration runs the probe TWICE per minute, once over HTTP and
-# once over HTTPS. Each pass:
+# Each cron tick runs the probe TWICE — once over HTTP and once over HTTPS.
+# Each pass:
 #   1. GET  /users/log_in  -> extract CSRF
 #   2. POST /users/log_in  -> authenticate as demo seed user
 #   3. GET  /invoices, /invoices/new, /customers, /recurring_invoices,
@@ -18,11 +18,19 @@
 # client -> app-lb -> app nodes -> db-lb -> db nodes, plus the full app
 # dependency map and DB write traffic for ADM.
 #
-# Usage: sudo bash siwapp_client_generate_traffic.sh <IP-or-hostname>
+# Usage:
+#   sudo bash siwapp_client_generate_traffic.sh <IP-or-hostname> [cron-schedule]
 #
-# Optional env overrides (default to SIWAPP demo seed account):
-#   SIWAPP_EMAIL    (default: demo@example.com)
-#   SIWAPP_PASSWORD (default: secretsecret)
+# Optional env overrides:
+#   SIWAPP_CRON_SCHEDULE  standard 5-field cron (default: * * * * * = every minute)
+#   SIWAPP_EMAIL          (default: demo@example.com)
+#   SIWAPP_PASSWORD       (default: secretsecret)
+#   SIWAPP_CRON_USER      crontab owner (default: ubuntu)
+#
+# Examples:
+#   sudo bash siwapp_client_generate_traffic.sh 10.0.1.10
+#   SIWAPP_CRON_SCHEDULE="0 * * * *" sudo -E bash siwapp_client_generate_traffic.sh 10.0.1.10
+#   sudo bash siwapp_client_generate_traffic.sh 10.0.1.10 "*/5 * * * *"
 #
 # NOTE: Always use the App LB *private* IP (e.g. 10.0.1.10) when running
 # from inside the VPC. Cloud providers usually don't hairpin the public IP
@@ -34,13 +42,33 @@ TARGET="$1"
 INSTALL_PATH="/usr/local/bin/login_probe.sh"
 LOG_FILE="/var/log/login_probe.log"
 CRON_TAG="# LOGIN_PROBE_CRON"
+CRON_USER="${SIWAPP_CRON_USER:-ubuntu}"
+DEFAULT_CRON="* * * * *"
+CRON_SCHEDULE="${SIWAPP_CRON_SCHEDULE:-${2:-$DEFAULT_CRON}}"
+
+validate_cron_schedule() {
+  local sched="$1"
+  local fields
+  fields=$(echo "$sched" | awk '{print NF}')
+  if [[ "$fields" -ne 5 ]]; then
+    echo "ERROR: Cron schedule must have exactly 5 fields (min hour day month weekday)."
+    echo "       Got $fields field(s): $sched"
+    echo "Examples: '* * * * *' (every minute), '0 * * * *' (hourly), '*/5 * * * *' (every 5 min)"
+    exit 1
+  fi
+}
 
 if [[ -z "$TARGET" ]]; then
-  echo "Usage: $0 <IP-or-domain>"
+  echo "Usage: $0 <IP-or-domain> [cron-schedule]"
+  echo ""
+  echo "Optional env: SIWAPP_CRON_SCHEDULE, SIWAPP_EMAIL, SIWAPP_PASSWORD"
   exit 1
 fi
 
+validate_cron_schedule "$CRON_SCHEDULE"
+
 echo "[+] Installing login probe for target: $TARGET"
+echo "[+] Cron schedule: $CRON_SCHEDULE (user: $CRON_USER)"
 
 # -----------------------------------------------------------------------------
 # Worker script (runs every cron tick)
@@ -156,25 +184,26 @@ sudo chmod 644 "$LOG_FILE"
 # -----------------------------------------------------------------------------
 # Safe cron install: preserve other entries, replace only our tagged block
 # -----------------------------------------------------------------------------
-echo "[+] Installing cron job (every 1 minute)"
+echo "[+] Installing cron job: $CRON_SCHEDULE"
 TMPCRON=$(mktemp)
+chmod 600 "$TMPCRON"
 # Drop any prior LOGIN_PROBE_CRON entries and any direct login_probe.sh entries
-crontab -l 2>/dev/null \
+sudo -u "$CRON_USER" crontab -l 2>/dev/null \
   | grep -v "$CRON_TAG" \
   | grep -v "login_probe" \
   > "$TMPCRON" || true
 echo "$CRON_TAG" >> "$TMPCRON"
-echo "* * * * * $INSTALL_PATH $TARGET >> $LOG_FILE 2>&1" >> "$TMPCRON"
-crontab "$TMPCRON"
+echo "$CRON_SCHEDULE $INSTALL_PATH $TARGET >> $LOG_FILE 2>&1" >> "$TMPCRON"
+sudo -u "$CRON_USER" crontab "$TMPCRON"
 rm -f "$TMPCRON"
 
-echo "[+] Cron job installed:"
-crontab -l
+echo "[+] Cron job installed for user $CRON_USER:"
+sudo -u "$CRON_USER" crontab -l
 echo ""
 echo "[+] Installation complete"
 echo "[+] Script   : $INSTALL_PATH"
 echo "[+] Log file : $LOG_FILE"
-echo "[+] Schedule : Every 1 minute (HTTP + HTTPS each tick)"
+echo "[+] Schedule : $CRON_SCHEDULE (HTTP + HTTPS each tick)"
 echo ""
 echo "Monitor: tail -f $LOG_FILE"
 echo "Test:    sudo $INSTALL_PATH $TARGET"

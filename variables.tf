@@ -65,6 +65,17 @@ variable "client_instance_type" {
   default     = "t3.micro"
 }
 
+variable "traffic_cron_schedule" {
+  description = "Cron schedule for the traffic generator on invoice-client (5 fields). Default runs every minute. Each tick probes HTTP + HTTPS."
+  type        = string
+  default     = "* * * * *"
+
+  validation {
+    condition     = length(split(" ", trimspace(var.traffic_cron_schedule))) == 5
+    error_message = "traffic_cron_schedule must be a 5-field cron expression, e.g. \"* * * * *\" (every minute) or \"0 * * * *\" (hourly)."
+  }
+}
+
 # -- Root Volume ---------------------------------------------------------------
 variable "root_volume_size_gb" {
   description = "Root EBS volume size in GB for all instances"

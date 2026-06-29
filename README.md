@@ -41,7 +41,7 @@ NAT Gateway provides outbound internet for package installs.
 
 ## What's New in This Build
 
-- **Dual-scheme traffic generator.** The client EC2 now runs each cron tick over **both HTTP and HTTPS**, executing a full SIWAPP user journey per scheme: login (CSRF flow) → browse `/invoices`, `/invoices/new`, `/customers`, `/recurring_invoices`, `/series`, `/templates`, `/taxes` → POST a draft invoice. This gives CSW agents both cleartext and TLS flow visibility from the same client, plus a richer ADM dependency graph and continuous DB write traffic. Script: [`scripts/siwapp_client_generate_traffic.sh`](./scripts/siwapp_client_generate_traffic.sh).
+- **Dual-scheme traffic generator.** The client EC2 now runs each cron tick over **both HTTP and HTTPS**, executing a full SIWAPP user journey per scheme: login (CSRF flow) → browse `/invoices`, `/invoices/new`, `/customers`, `/recurring_invoices`, `/series`, `/templates`, `/taxes` → POST a draft invoice. This gives CSW agents both cleartext and TLS flow visibility from the same client, plus a richer ADM dependency graph and continuous DB write traffic. Script: [`scripts/siwapp_client_generate_traffic.sh`](./scripts/siwapp_client_generate_traffic.sh). **Cron schedule is configurable** via `traffic_cron_schedule` in `terraform.tfvars` or `SIWAPP_CRON_SCHEDULE` on the install script (default: every minute).
 - **IPv6 auto-detect (graceful).** Set `auto_detect_ipv6 = true` in `terraform.tfvars` and your host's public IPv6 is added to the security group rules alongside your IPv4/32 (AWS SG natively splits `cidr_blocks` / `ipv6_cidr_blocks`). Detection is graceful: on v4-only networks the v6 lookup returns empty and is silently dropped — your `terraform plan` will never break because v6 wasn't reachable today. Manual CIDRs (v4 or v6) can still be appended via `allowed_cidrs`.
 
 ## Prerequisites
@@ -158,7 +158,62 @@ public Elastic IP. Always use private IPs for internal communication.
 
 ## Traffic Generator
 
-The invoice-client instance (10.0.2.40) runs a login probe every minute.
+The invoice-client instance (`10.0.2.40`) runs an automated login probe on a
+**configurable cron schedule** (default: **every minute**).
+
+Each cron tick runs **two** full probes — **HTTP** and **HTTPS** — so CSW sees
+both cleartext and TLS flows.
+
+### Cron schedule (default: every minute)
+
+| Setting | Where | Example |
+|---------|--------|---------|
+| **Terraform deploy** | `traffic_cron_schedule` in `terraform.tfvars` | `traffic_cron_schedule = "0 * * * *"` |
+| **Install script** | env var or 2nd argument | `SIWAPP_CRON_SCHEDULE="0 * * * *" sudo -E bash ...` |
+| **Running VM** | `crontab -e` as `ubuntu` on client | edit the schedule field only |
+
+**Common schedules:**
+
+| Goal | Cron expression |
+|------|-----------------|
+| Every minute (default) | `* * * * *` |
+| Every 5 minutes | `*/5 * * * *` |
+| Every 15 minutes | `*/15 * * * *` |
+| Every hour (top of hour) | `0 * * * *` |
+| Every hour at :30 | `30 * * * *` |
+
+**Set at deploy time** in `terraform.tfvars`:
+
+```hcl
+traffic_cron_schedule = "0 * * * *"   # hourly instead of every minute
+```
+
+Then `terraform apply`. Replacing the client instance applies the new schedule
+to fresh userdata.
+
+**Change on a running client** (no Terraform):
+
+```bash
+# SSH to invoice-client (10.0.2.40)
+ssh -A -i ./siwapp-key.pem -J ubuntu@<app_lb_public_ip> ubuntu@10.0.2.40
+
+# Reinstall with new schedule (recommended — replaces tagged cron entry cleanly)
+SIWAPP_CRON_SCHEDULE="0 * * * *" sudo -E bash /tmp/siwapp_client_generate_traffic.sh 10.0.1.10
+
+# Or pass schedule as 2nd argument
+sudo bash /tmp/siwapp_client_generate_traffic.sh 10.0.1.10 "*/5 * * * *"
+
+# Or edit crontab directly
+crontab -e
+# Change only the first five fields, e.g.:
+# 0 * * * * /usr/local/bin/login_probe.sh 10.0.1.10 >> /var/log/login_probe.log 2>&1
+```
+
+**One-off test** (does not wait for cron):
+
+```bash
+sudo /usr/local/bin/login_probe.sh 10.0.1.10
+```
 
 ### What it does each run
 
@@ -226,8 +281,14 @@ sudo tail -f /var/log/haproxy.log | grep 10.0.2.40
 ### Manual install / reinstall
 
 ```bash
-# On client instance
+# On client instance — default every minute
 sudo bash /tmp/siwapp_client_generate_traffic.sh 10.0.1.10
+
+# Hourly
+sudo bash /tmp/siwapp_client_generate_traffic.sh 10.0.1.10 "0 * * * *"
+
+# Or via env var
+SIWAPP_CRON_SCHEDULE="*/5 * * * *" sudo -E bash /tmp/siwapp_client_generate_traffic.sh 10.0.1.10
 
 # IMPORTANT: Always use private IP 10.0.1.10, never the public EIP
 # AWS hairpin NAT blocks intra-VPC public IP access (curl will hang)
@@ -406,6 +467,7 @@ terraform destroy
 ### v12
 - Added [`docs/DB-Troubleshooting-Guide.md`](./docs/DB-Troubleshooting-Guide.md) — customer runbook for PostgreSQL tier (log checks, verification, manual fixes)
 - DB install logs now include troubleshooting commands and link to the guide
+- **Configurable traffic generator cron** — `traffic_cron_schedule` Terraform variable (default every minute); `SIWAPP_CRON_SCHEDULE` env / 2nd CLI arg on install script; cron always installed for `ubuntu` user
 
 ### v11
 - Auto-detect public IPv4 via `checkip.amazonaws.com` at plan/apply time (no manual IP updates)

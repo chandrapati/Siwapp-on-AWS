@@ -36,6 +36,11 @@ db_instance_type     = "t3.micro"
 lb_instance_type     = "t3.micro"
 client_instance_type = "t3.micro"    # traffic generator - t3.micro is sufficient
 
+# Traffic generator cron (invoice-client). 5-field cron; each tick runs HTTP + HTTPS.
+# traffic_cron_schedule = "* * * * *"   # every minute (default)
+# traffic_cron_schedule = "0 * * * *"   # hourly
+# traffic_cron_schedule = "*/5 * * * *" # every 5 minutes
+
 root_volume_size_gb = 20
 
 # =============================================================================

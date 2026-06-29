@@ -357,12 +357,13 @@ resource "aws_instance" "client" {
   }
 
   user_data = base64gzip(templatefile("${path.module}/templates/userdata-client.sh.tpl", {
-    script_content      = file("${path.module}/scripts/invoice-client.sh")
-    traffic_gen_content = file("${path.module}/scripts/siwapp_client_generate_traffic.sh")
-    hostname            = local.client_hostname
-    my_ip               = local.client_ip
-    app_lb_eip          = aws_eip.app_lb.public_ip
-    app_lb_private_ip   = local.app_lb_ip
+    script_content        = file("${path.module}/scripts/invoice-client.sh")
+    traffic_gen_content   = file("${path.module}/scripts/siwapp_client_generate_traffic.sh")
+    hostname              = local.client_hostname
+    my_ip                 = local.client_ip
+    app_lb_eip            = aws_eip.app_lb.public_ip
+    app_lb_private_ip     = local.app_lb_ip
+    traffic_cron_schedule = var.traffic_cron_schedule
   }))
 
   # Wait for EIP, NAT Gateway + route table to be fully active before booting.

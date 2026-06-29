@@ -8,6 +8,10 @@
 #   $2  MY_IP           - this VM's private IP
 #   $3  APP_LB_EIP      - App LB Elastic IP (public, preferred target)
 #   $4  APP_LB_PRIV_IP  - App LB private IP (fallback target)
+#   $5  CRON_SCHEDULE   - optional 5-field cron (default: * * * * *)
+#
+# Env (optional):
+#   SIWAPP_CRON_SCHEDULE  same as $5; env wins if both are set
 #===============================================================================
 
 
@@ -55,6 +59,7 @@ HOSTNAME=${1}
 MY_IP=${2}
 APP_LB_EIP=${3}
 APP_LB_PRIV_IP=${4}
+CRON_SCHEDULE="${SIWAPP_CRON_SCHEDULE:-${5:-* * * * *}}"
 
 PROBE_SCRIPT="/tmp/siwapp_client_generate_traffic.sh"
 
@@ -79,8 +84,9 @@ echo "Traffic target set to App LB private IP: ${TARGET}"
 #-------------------------------------------------------------------------------
 # Run traffic generator
 #-------------------------------------------------------------------------------
-echo "Starting traffic generator against ${TARGET}..."
-sudo bash "${PROBE_SCRIPT}" "${TARGET}"
+echo "Starting traffic generator against ${TARGET} (cron: ${CRON_SCHEDULE})..."
+export SIWAPP_CRON_SCHEDULE="${CRON_SCHEDULE}"
+sudo -E bash "${PROBE_SCRIPT}" "${TARGET}" "${CRON_SCHEDULE}"
 
 echo "Traffic generator installed successfully!"
-echo "Cron is running every minute - monitor with: tail -f /var/log/login_probe.log"
+echo "Cron schedule: ${CRON_SCHEDULE} — monitor with: tail -f /var/log/login_probe.log"

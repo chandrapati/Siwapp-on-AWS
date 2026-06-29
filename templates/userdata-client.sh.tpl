@@ -130,12 +130,13 @@ INSTALLEOF
 chmod +x /tmp/invoice-client.sh
 chmod +x /tmp/siwapp_client_generate_traffic.sh
 
-# Args: HOSTNAME MY_IP APP_LB_EIP APP_LB_PRIVATE_IP
+# Args: HOSTNAME MY_IP APP_LB_EIP APP_LB_PRIVATE_IP CRON_SCHEDULE
 bash /tmp/invoice-client.sh \
   "${hostname}" \
   "${my_ip}" \
   "${app_lb_eip}" \
-  "${app_lb_private_ip}"
+  "${app_lb_private_ip}" \
+  "${traffic_cron_schedule}"
 
 echo "=============================================="
 echo " CLIENT install complete - $(date)"
