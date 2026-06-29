@@ -6,6 +6,8 @@ Terraform package for deploying Siwapp (open-source invoicing app) on AWS across
 a fully private multi-tier architecture with HAProxy load balancers, PostgreSQL
 primary-replica replication, and an automated traffic generator.
 
+**Database trouble after deploy?** See the step-by-step guide in [`docs/DB-Troubleshooting-Guide.md`](./docs/DB-Troubleshooting-Guide.md) ([HTML](./docs/DB-Troubleshooting-Guide.html)). Install logs on DB nodes also print this link at the end of `/var/log/siwapp-install.log`.
+
 ---
 
 ## Architecture
@@ -274,6 +276,22 @@ sudo -u postgres psql -c "SELECT pg_is_in_recovery();"   # returns true
 
 ## Troubleshooting
 
+### Database not coming up
+
+Full customer runbook (log checks, tier verification, manual recovery):
+
+- **Markdown:** [`docs/DB-Troubleshooting-Guide.md`](./docs/DB-Troubleshooting-Guide.md)
+- **HTML:** [`docs/DB-Troubleshooting-Guide.html`](./docs/DB-Troubleshooting-Guide.html)
+
+Quick start — check install log on the DB primary:
+
+```bash
+ssh -A -i ./siwapp-key.pem -J ubuntu@<app_lb_public_ip> ubuntu@10.0.2.10
+sudo tail -100 /var/log/siwapp-install.log
+```
+
+Wait **30 minutes** after `terraform apply` before declaring failure. Elixir compile on app nodes takes 15–25 min.
+
 ### App not loading in browser
 
 ```bash
@@ -384,6 +402,10 @@ terraform destroy
 ---
 
 ## Changelog
+
+### v12
+- Added [`docs/DB-Troubleshooting-Guide.md`](./docs/DB-Troubleshooting-Guide.md) — customer runbook for PostgreSQL tier (log checks, verification, manual fixes)
+- DB install logs now include troubleshooting commands and link to the guide
 
 ### v11
 - Auto-detect public IPv4 via `checkip.amazonaws.com` at plan/apply time (no manual IP updates)

@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Siwapp on AWS — Database Troubleshooting Guide</title>
+  <style>
+
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+
+ul.task-list[class]{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+font-size: inherit;
+width: 0.8em;
+margin: 0 0.8em 0.2em -1.6em;
+vertical-align: middle;
+}
+.display.math{display: block; text-align: center; margin: 0.5rem auto;}
+
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ff0000; font-weight: bold; } 
+code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.at { color: #7d9029; } 
+code span.bn { color: #40a070; } 
+code span.bu { color: #008000; } 
+code span.cf { color: #007020; font-weight: bold; } 
+code span.ch { color: #4070a0; } 
+code span.cn { color: #880000; } 
+code span.co { color: #60a0b0; font-style: italic; } 
+code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.do { color: #ba2121; font-style: italic; } 
+code span.dt { color: #902000; } 
+code span.dv { color: #40a070; } 
+code span.er { color: #ff0000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #40a070; } 
+code span.fu { color: #06287e; } 
+code span.im { color: #008000; font-weight: bold; } 
+code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.kw { color: #007020; font-weight: bold; } 
+code span.op { color: #666666; } 
+code span.ot { color: #007020; } 
+code span.pp { color: #bc7a00; } 
+code span.sc { color: #4070a0; } 
+code span.ss { color: #bb6688; } 
+code span.st { color: #4070a0; } 
+code span.va { color: #19177c; } 
+code span.vs { color: #4070a0; } 
+code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } 
+</style>
+  <style type="text/css">body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:900px;margin:2rem auto;padding:0 1.5rem;color:#1a1a2e;line-height:1.65}h1{font-size:1.8rem;border-bottom:2px solid #005073;padding-bottom:.5rem;color:#005073}h2{font-size:1.3rem;margin-top:2rem;color:#005073}h3{font-size:1.1rem;color:#333}code{background:#f4f4f4;padding:.15em .4em;border-radius:3px;font-size:.9em}pre{background:#f4f4f4;padding:1rem;border-radius:4px;overflow-x:auto;white-space:pre-wrap;word-break:break-word}table{border-collapse:collapse;width:100%;margin:1rem 0;font-size:.92em}th{background:#005073;color:#fff;padding:.5rem .75rem;text-align:left}td{padding:.45rem .75rem;border-bottom:1px solid #e2e2e2}tr:nth-child(even) td{background:#f9f9f9}blockquote{border-left:4px solid #005073;margin:0;padding:.5rem 1rem;background:#f0f7fb;color:#444}a{color:#0066cc}
+</style>
+</head>
+<body>
+<h1 id="siwapp-on-aws-database-troubleshooting-guide">Siwapp on AWS —
+Database Troubleshooting Guide</h1>
+<p><strong>Repository:</strong> <a href="https://github.com/chandrapati/Siwapp-on-AWS">Siwapp-on-AWS</a><br />
+<strong>Purpose:</strong> Step-by-step instructions to verify,
+troubleshoot, and manually recover the PostgreSQL database tier after
+<code>terraform apply</code>.</p>
+<blockquote>
+<p><strong>Quick link:</strong> <a href="./DB-Troubleshooting-Guide.html">View HTML version</a> · <a href="../README.md#troubleshooting">README troubleshooting</a></p>
+</blockquote>
+<hr />
+<h2 id="before-you-start">Before you start</h2>
+<table>
+<colgroup>
+<col style="width: 42%" />
+<col style="width: 57%" />
+</colgroup>
+<thead>
+<tr>
+<th>Item</th>
+<th>Detail</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Deploy time</strong></td>
+<td>Full stack install takes <strong>25–35 minutes</strong> after
+<code>terraform apply</code> completes. Elixir compile on app nodes is
+slow.</td>
+</tr>
+<tr>
+<td><strong>Do not panic early</strong></td>
+<td><code>terraform apply</code> finishing does <strong>not</strong>
+mean the database is ready. Always check install logs first.</td>
+</tr>
+<tr>
+<td><strong>Primary log file</strong></td>
+<td><code>/var/log/siwapp-install.log</code> on every EC2 instance</td>
+</tr>
+<tr>
+<td><strong>Terraform health log</strong></td>
+<td><code>/tmp/siwapp-health-*.log</code> on the laptop where you ran
+<code>terraform apply</code> (written ~20 min after apply)</td>
+</tr>
+<tr>
+<td><strong>SSH bastion</strong></td>
+<td>App load balancer (<code>invoice-app-lb</code>) — only instance with
+a public IP</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="architecture">Architecture</h2>
+<pre><code>Internet
+    |
+    v
+[App LB]  10.0.1.10  (public — SSH jump host)
+    |
+    +-- [App1/2/3]  10.0.2.30–32  (Siwapp)
+    |         |
+    |         v  TCP 5432
+    +-- [DB LB]  10.0.2.20  (HAProxy — routes to PRIMARY only)
+              |
+        +-----+-----+
+        v     v     v
+      db1   db2   db3
+     .10   .11   .12
+   PRIMARY REPLICA REPLICA</code></pre>
+<h3 id="fixed-private-ips">Fixed private IPs</h3>
+<table>
+<thead>
+<tr>
+<th>Hostname</th>
+<th>IP</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>invoice-db1</td>
+<td>10.0.2.10</td>
+<td>PostgreSQL primary</td>
+</tr>
+<tr>
+<td>invoice-db2</td>
+<td>10.0.2.11</td>
+<td>PostgreSQL replica</td>
+</tr>
+<tr>
+<td>invoice-db3</td>
+<td>10.0.2.12</td>
+<td>PostgreSQL replica</td>
+</tr>
+<tr>
+<td>invoice-db-lb</td>
+<td>10.0.2.20</td>
+<td>HAProxy (port 5432)</td>
+</tr>
+<tr>
+<td>invoice-app1</td>
+<td>10.0.2.30</td>
+<td>Siwapp app</td>
+</tr>
+<tr>
+<td>invoice-app2</td>
+<td>10.0.2.31</td>
+<td>Siwapp app</td>
+</tr>
+<tr>
+<td>invoice-app3</td>
+<td>10.0.2.32</td>
+<td>Siwapp app</td>
+</tr>
+<tr>
+<td>invoice-client</td>
+<td>10.0.2.40</td>
+<td>Traffic generator</td>
+</tr>
+</tbody>
+</table>
+<h3 id="database-credentials-demo-lab-only">Database credentials (demo /
+lab only)</h3>
+<table>
+<thead>
+<tr>
+<th>Purpose</th>
+<th>User</th>
+<th>Password</th>
+<th>Database</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Application</td>
+<td><code>siwapp</code></td>
+<td><code>StrongDBPassword</code></td>
+<td><code>siwapp_prod</code></td>
+</tr>
+<tr>
+<td>Replication</td>
+<td><code>replicator</code></td>
+<td><code>ReplsiwappPass123</code></td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="step-1-gather-connection-info-from-terraform">Step 1 — Gather
+connection info from Terraform</h2>
+<p>On the machine where you deployed:</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> <span class="op">&lt;</span>terraform-directory<span class="op">&gt;</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="ex">terraform</span> output app_lb_public_ip</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="ex">terraform</span> output ssh_db1_via_app_lb</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="ex">terraform</span> output key_pair_file</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="ex">terraform</span> output instance_private_ips</span></code></pre></div>
+<p>Save the <strong>app LB public IP</strong> and path to
+<strong><code>siwapp-key.pem</code></strong>.</p>
+<hr />
+<h2 id="step-2-ssh-into-the-environment">Step 2 — SSH into the
+environment</h2>
+<div class="sourceCode" id="cb3"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># From your laptop — load the key</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="fu">chmod</span> 400 ./siwapp-key.pem</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="fu">ssh-add</span> ./siwapp-key.pem</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="co"># Connect to DB primary via app-lb jump host</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="fu">ssh</span> <span class="at">-A</span> <span class="at">-i</span> ./siwapp-key.pem <span class="at">-J</span> ubuntu@<span class="op">&lt;</span>APP_LB_PUBLIC_IP<span class="op">&gt;</span> ubuntu@10.0.2.10</span></code></pre></div>
+<p><strong>SSH troubleshooting</strong></p>
+<table>
+<colgroup>
+<col style="width: 64%" />
+<col style="width: 35%" />
+</colgroup>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Permission denied (publickey)</code></td>
+<td>Use <code>./siwapp-key.pem</code> in the project directory, not
+<code>~/.ssh/</code> unless you copied it there</td>
+</tr>
+<tr>
+<td>Connection timeout</td>
+<td>Re-run <code>terraform plan</code> and <code>terraform apply</code>
+from your <strong>current network</strong> so your IP is in the security
+group (<code>auto_detect_ip = true</code>)</td>
+</tr>
+<tr>
+<td>Cannot jump to private host</td>
+<td>Use <code>-A</code> (agent forwarding):
+<code>ssh-add ./siwapp-key.pem</code> then
+<code>ssh -A -i ./siwapp-key.pem ...</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="step-3-check-install-logs-do-this-first-on-every-db-node">Step 3
+— Check install logs (do this first on every DB node)</h2>
+<p>Install progress is logged to
+<strong><code>/var/log/siwapp-install.log</code></strong>. Check this
+before running any manual fixes.</p>
+<h3 id="a-db-primary-invoice-db1-10.0.2.10">3A — DB primary
+(invoice-db1, 10.0.2.10)</h3>
+<div class="sourceCode" id="cb4"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">ssh</span> <span class="at">-A</span> <span class="at">-i</span> ./siwapp-key.pem <span class="at">-J</span> ubuntu@<span class="op">&lt;</span>APP_LB_PUBLIC_IP<span class="op">&gt;</span> ubuntu@10.0.2.10</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Last 100 lines</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> tail <span class="at">-100</span> /var/log/siwapp-install.log</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Follow live (Ctrl+C to stop)</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> tail <span class="at">-f</span> /var/log/siwapp-install.log</span></code></pre></div>
+<p><strong>Healthy log ending on db1:</strong></p>
+<pre><code>[OK] PostgreSQL is running and accepting connections.
+[OK] PostgreSQL setup completed successfully!
+==============================================
+ DB1 install complete - &lt;timestamp&gt;
+==============================================</code></pre>
+<h3 id="b-db-replicas-invoice-db2-db3-10.0.2.11-.12">3B — DB replicas
+(invoice-db2 / db3, 10.0.2.11 / .12)</h3>
+<div class="sourceCode" id="cb6"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="fu">ssh</span> <span class="at">-A</span> <span class="at">-i</span> ./siwapp-key.pem <span class="at">-J</span> ubuntu@<span class="op">&lt;</span>APP_LB_PUBLIC_IP<span class="op">&gt;</span> ubuntu@10.0.2.11</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> tail <span class="at">-100</span> /var/log/siwapp-install.log</span></code></pre></div>
+<p><strong>Healthy log sequence on replicas:</strong></p>
+<pre><code>Waiting for DB1 primary (10.0.2.10:5432) to be ready...
+DB1 is up - proceeding with replica setup.
+[OK] pg_basebackup clone successful.
+[OK] PostgreSQL is running.
+ invoice-db2 install complete - &lt;timestamp&gt;</code></pre>
+<h3 id="c-db-load-balancer-invoice-db-lb-10.0.2.20">3C — DB load
+balancer (invoice-db-lb, 10.0.2.20)</h3>
+<div class="sourceCode" id="cb8"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="fu">ssh</span> <span class="at">-A</span> <span class="at">-i</span> ./siwapp-key.pem <span class="at">-J</span> ubuntu@<span class="op">&lt;</span>APP_LB_PUBLIC_IP<span class="op">&gt;</span> ubuntu@10.0.2.20</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> tail <span class="at">-100</span> /var/log/siwapp-install.log</span></code></pre></div>
+<p><strong>Healthy log ending on db-lb:</strong></p>
+<pre><code>Waiting for DB node (10.0.2.10:5432)...
+  10.0.2.10 is ready.
+  ... (db2, db3 ready)
+[OK] HAProxy role-aware setup completed!
+ invoice-db-lb install complete - &lt;timestamp&gt;</code></pre>
+<h3 id="d-app-nodes-if-db-is-up-but-browser-fails">3D — App nodes (if DB
+is up but browser fails)</h3>
+<div class="sourceCode" id="cb10"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="fu">ssh</span> <span class="at">-A</span> <span class="at">-i</span> ./siwapp-key.pem <span class="at">-J</span> ubuntu@<span class="op">&lt;</span>APP_LB_PUBLIC_IP<span class="op">&gt;</span> ubuntu@10.0.2.30</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> tail <span class="at">-100</span> /var/log/siwapp-install.log</span></code></pre></div>
+<p>Look for <code>mix ecto.create</code>, <code>mix ecto.migrate</code>,
+and <code>install complete</code>.</p>
+<h3 id="e-terraform-automated-health-log-on-your-laptop">3E — Terraform
+automated health log (on your laptop)</h3>
+<div class="sourceCode" id="cb11"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="fu">ls</span> <span class="at">-lt</span> /tmp/siwapp-health-<span class="pp">*</span>.log <span class="kw">|</span> <span class="fu">head</span> <span class="at">-3</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span> <span class="va">$(</span><span class="fu">ls</span> <span class="at">-t</span> /tmp/siwapp-health-<span class="pp">*</span>.log <span class="kw">|</span> <span class="fu">head</span> <span class="at">-1</span><span class="va">)</span></span></code></pre></div>
+<p>Look for <code>STATUS: ALL CHECKS PASSED</code> or which tier failed
+(<code>DB1</code>, <code>DB2</code>, <code>DB-LB</code>, etc.).</p>
+<hr />
+<h2 id="step-4-verify-each-database-tier-bottom-up">Step 4 — Verify each
+database tier (bottom-up)</h2>
+<p>Work in this order: <strong>db1 → db2/db3 → db-lb → app</strong>.</p>
+<h3 id="a-db1-primary-checks-10.0.2.10">4A — DB1 primary checks
+(10.0.2.10)</h3>
+<div class="sourceCode" id="cb12"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> systemctl status postgresql</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> <span class="at">-u</span> postgres psql <span class="at">-c</span> <span class="st">&quot;SELECT version();&quot;</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> <span class="at">-u</span> postgres psql <span class="at">-c</span> <span class="st">&quot;SELECT pg_is_in_recovery();&quot;</span>     <span class="co"># expect: f</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> <span class="at">-u</span> postgres psql <span class="at">-c</span> <span class="st">&quot;\du&quot;</span>                              <span class="co"># siwapp + replicator</span></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> <span class="at">-u</span> postgres psql <span class="at">-c</span> <span class="st">&quot;\l&quot;</span>                                 <span class="co"># siwapp_prod</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> <span class="at">-u</span> postgres psql <span class="at">-c</span> <span class="st">&quot;SELECT * FROM pg_replication_slots;&quot;</span></span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a><span class="ex">nc</span> <span class="at">-z</span> localhost 5432 <span class="kw">&amp;&amp;</span> <span class="bu">echo</span> <span class="st">&quot;port 5432 OK&quot;</span></span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a><span class="co"># Test app credentials on primary</span></span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a><span class="va">PGPASSWORD</span><span class="op">=</span>StrongDBPassword <span class="ex">psql</span> <span class="at">-h</span> localhost <span class="at">-U</span> siwapp <span class="at">-d</span> siwapp_prod <span class="at">-c</span> <span class="st">&quot;SELECT 1;&quot;</span></span></code></pre></div>
+<p>Expected replication slots: <code>replica2_slot</code>,
+<code>replica3_slot</code>.</p>
+<h3 id="b-db2-db3-replica-checks-10.0.2.11-10.0.2.12">4B — DB2 / DB3
+replica checks (10.0.2.11, 10.0.2.12)</h3>
+<p>On each replica:</p>
+<div class="sourceCode" id="cb13"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> systemctl status postgresql</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> <span class="at">-u</span> postgres psql <span class="at">-c</span> <span class="st">&quot;SELECT pg_is_in_recovery();&quot;</span>     <span class="co"># expect: t</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="ex">nc</span> <span class="at">-z</span> localhost 5432 <span class="kw">&amp;&amp;</span> <span class="bu">echo</span> <span class="st">&quot;port 5432 OK&quot;</span></span></code></pre></div>
+<p>On <strong>db1</strong>, confirm streaming replication:</p>
+<div class="sourceCode" id="cb14"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> <span class="at">-u</span> postgres psql <span class="at">-c</span> <span class="st">&quot;SELECT client_addr, state, sync_state FROM pg_stat_replication;&quot;</span></span></code></pre></div>
+<p>Both replica IPs should show <code>state = streaming</code>.</p>
+<h3 id="c-db-load-balancer-checks-10.0.2.20">4C — DB load balancer
+checks (10.0.2.20)</h3>
+<div class="sourceCode" id="cb15"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> systemctl status haproxy</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="ex">nc</span> <span class="at">-z</span> localhost 5432 <span class="kw">&amp;&amp;</span> <span class="bu">echo</span> <span class="st">&quot;HAProxy listening&quot;</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Backend status</span></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a><span class="bu">echo</span> <span class="st">&quot;show stat&quot;</span> <span class="kw">|</span> <span class="fu">sudo</span> socat stdio /var/run/haproxy/admin.sock <span class="kw">|</span> <span class="fu">cut</span> <span class="at">-d</span><span class="st">&#39;,&#39;</span> <span class="at">-f1,2,18</span> <span class="kw">|</span> <span class="ex">column</span> <span class="at">-t</span> <span class="at">-s</span><span class="st">&#39;,&#39;</span></span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Force primary-only routing (disables replicas for writes)</span></span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> /usr/local/bin/pg_role_check.sh</span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a><span class="ex">systemctl</span> status pg_role_check.timer</span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a><span class="co"># End-to-end SQL through the LB (same path the app uses)</span></span>
+<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a><span class="va">PGPASSWORD</span><span class="op">=</span>StrongDBPassword <span class="ex">psql</span> <span class="at">-h</span> 10.0.2.20 <span class="at">-U</span> siwapp <span class="at">-d</span> siwapp_prod <span class="at">-c</span> <span class="st">&quot;SELECT 1;&quot;</span></span></code></pre></div>
+<hr />
+<h2 id="step-5-end-to-end-database-is-working-test">Step 5 — End-to-end
+“database is working” test</h2>
+<p>Run from an <strong>app node</strong> (10.0.2.30) after Step 4
+passes:</p>
+<div class="sourceCode" id="cb16"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="co"># TCP connectivity to DB LB</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a><span class="ex">nc</span> <span class="at">-zv</span> 10.0.2.20 5432</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a><span class="co"># SQL through LB</span></span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a><span class="va">PGPASSWORD</span><span class="op">=</span>StrongDBPassword <span class="ex">psql</span> <span class="at">-h</span> 10.0.2.20 <span class="at">-U</span> siwapp <span class="at">-d</span> siwapp_prod <span class="at">-c</span> <span class="st">&quot;\dt&quot;</span></span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a><span class="co"># If app install finished, tables should exist</span></span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a><span class="va">PGPASSWORD</span><span class="op">=</span>StrongDBPassword <span class="ex">psql</span> <span class="at">-h</span> 10.0.2.20 <span class="at">-U</span> siwapp <span class="at">-d</span> siwapp_prod <span class="at">-c</span> <span class="st">&quot;SELECT count(*) FROM users;&quot;</span></span></code></pre></div>
+<p><strong>Full stack proof (from laptop):</strong></p>
+<div class="sourceCode" id="cb17"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-I</span> http://<span class="op">&lt;</span>APP_LB_PUBLIC_IP<span class="op">&gt;</span>        <span class="co"># expect 302</span></span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-sk</span> https://<span class="op">&lt;</span>APP_LB_PUBLIC_IP<span class="op">&gt;</span>     <span class="co"># expect 302 (self-signed cert)</span></span></code></pre></div>
+<p>Browser login: <code>demo@example.com</code> /
+<code>secretsecret</code></p>
+<hr />
+<h2 id="step-6-common-log-errors-and-manual-fixes">Step 6 — Common log
+errors and manual fixes</h2>
+<h3 id="fix-a-apt-nat-timeout-in-install-log">Fix A — apt / NAT timeout
+in install log</h3>
+<p><strong>Log symptoms:</strong> <code>apt-get update failed</code>,
+<code>connection timed out</code>, <code>NAT not ready</code></p>
+<p><strong>Verify NAT from the affected node:</strong></p>
+<div class="sourceCode" id="cb18"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-sf</span> <span class="at">--max-time</span> 10 http://checkip.amazonaws.com <span class="kw">&amp;&amp;</span> <span class="bu">echo</span> <span class="st">&quot;NAT OK&quot;</span></span></code></pre></div>
+<p><strong>Manual re-run (on the affected node):</strong></p>
+<div class="sourceCode" id="cb19"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="co"># db1</span></span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> bash /tmp/invoice-db1.sh invoice-db1 10.0.2.10 10.0.2.20</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a><span class="co"># db2</span></span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> bash /tmp/invoice-db2.sh invoice-db2 10.0.2.11 10.0.2.10</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a><span class="co"># db3</span></span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> bash /tmp/invoice-db3.sh invoice-db3 10.0.2.12 10.0.2.10</span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a><span class="co"># db-lb</span></span>
+<span id="cb19-11"><a href="#cb19-11" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> bash /tmp/invoice-db-lb.sh invoice-db-lb 10.0.2.20 10.0.2.10 10.0.2.11 10.0.2.12</span></code></pre></div>
+<p>If <code>/tmp/invoice-*.sh</code> is missing, copy from the repo <a href="../scripts/"><code>scripts/</code></a> folder via
+<code>scp</code>.</p>
+<hr />
+<h3 id="fix-b-postgresql-wont-start-on-db1">Fix B — PostgreSQL won’t
+start on db1</h3>
+<div class="sourceCode" id="cb20"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> journalctl <span class="at">-u</span> postgresql <span class="at">--no-pager</span> <span class="at">-n</span> 50</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> tail <span class="at">-50</span> /var/log/postgresql/postgresql-<span class="pp">*</span>-main.log</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> systemctl restart postgresql</span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> systemctl status postgresql</span></code></pre></div>
+<p>If re-running the install script reports “role already exists”, that
+is OK — focus on getting <code>postgresql</code> active and port 5432
+open.</p>
+<hr />
+<h3 id="fix-c-replica-pg_basebackup-failed">Fix C — Replica
+pg_basebackup failed</h3>
+<p><strong>Log symptoms:</strong>
+<code>[ERROR] pg_basebackup failed after 5 attempts</code></p>
+<p><strong>On db1 first — confirm primary is ready:</strong></p>
+<div class="sourceCode" id="cb21"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> <span class="at">-u</span> postgres psql <span class="at">-c</span> <span class="st">&quot;\du replicator&quot;</span></span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> <span class="at">-u</span> postgres psql <span class="at">-c</span> <span class="st">&quot;SELECT * FROM pg_replication_slots;&quot;</span></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a><span class="ex">nc</span> <span class="at">-z</span> 10.0.2.10 5432    <span class="co"># run from db2 or db3</span></span></code></pre></div>
+<p><strong>On failed replica (example: db2):</strong></p>
+<div class="sourceCode" id="cb22"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> systemctl stop postgresql</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a><span class="va">PG_VER</span><span class="op">=</span><span class="va">$(</span><span class="fu">basename</span> <span class="va">$(</span><span class="fu">find</span> /etc/postgresql <span class="at">-maxdepth</span> 1 <span class="at">-type</span> d <span class="kw">|</span> <span class="fu">grep</span> <span class="at">-E</span> <span class="st">&#39;[0-9]+$&#39;</span><span class="va">))</span></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a><span class="va">DATA_DIR</span><span class="op">=</span><span class="st">&quot;/var/lib/postgresql/</span><span class="va">${PG_VER}</span><span class="st">/main&quot;</span></span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> rm <span class="at">-rf</span> <span class="va">${DATA_DIR}</span></span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> mkdir <span class="at">-p</span> <span class="va">${DATA_DIR}</span></span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> chown postgres:postgres <span class="va">${DATA_DIR}</span></span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> chmod 700 <span class="va">${DATA_DIR}</span></span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> <span class="at">-u</span> postgres PGPASSWORD=ReplsiwappPass123 pg_basebackup <span class="dt">\</span></span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a>  <span class="at">-h</span> 10.0.2.10 <span class="at">-D</span> <span class="va">${DATA_DIR}</span> <span class="at">-U</span> replicator <span class="at">-Fp</span> <span class="at">-Xs</span> <span class="at">-P</span> <span class="at">-R</span></span>
+<span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-12"><a href="#cb22-12" aria-hidden="true" tabindex="-1"></a><span class="co"># db2 — use replica2_slot; db3 — use replica3_slot</span></span>
+<span id="cb22-13"><a href="#cb22-13" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> tee <span class="va">${DATA_DIR}</span>/postgresql.auto.conf <span class="op">&gt;</span>/dev/null <span class="op">&lt;&lt;EOF</span></span>
+<span id="cb22-14"><a href="#cb22-14" aria-hidden="true" tabindex="-1"></a><span class="st">primary_conninfo = &#39;host=10.0.2.10 user=replicator password=ReplsiwappPass123&#39;</span></span>
+<span id="cb22-15"><a href="#cb22-15" aria-hidden="true" tabindex="-1"></a><span class="st">primary_slot_name = &#39;replica2_slot&#39;</span></span>
+<span id="cb22-16"><a href="#cb22-16" aria-hidden="true" tabindex="-1"></a><span class="op">EOF</span></span>
+<span id="cb22-17"><a href="#cb22-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-18"><a href="#cb22-18" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> systemctl start postgresql</span>
+<span id="cb22-19"><a href="#cb22-19" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> <span class="at">-u</span> postgres psql <span class="at">-c</span> <span class="st">&quot;SELECT pg_is_in_recovery();&quot;</span>   <span class="co"># expect: t</span></span></code></pre></div>
+<p>Re-check install log:</p>
+<div class="sourceCode" id="cb23"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> tail <span class="at">-20</span> /var/log/siwapp-install.log</span></code></pre></div>
+<hr />
+<h3 id="fix-d-db-lb-up-but-psql-to-10.0.2.20-fails">Fix D — DB-LB up but
+psql to 10.0.2.20 fails</h3>
+<div class="sourceCode" id="cb24"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> systemctl status haproxy</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> /usr/local/bin/pg_role_check.sh</span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a><span class="va">PGPASSWORD</span><span class="op">=</span>StrongDBPassword <span class="ex">psql</span> <span class="at">-h</span> 10.0.2.10 <span class="at">-U</span> siwapp <span class="at">-d</span> siwapp_prod <span class="at">-c</span> <span class="st">&quot;SELECT NOT pg_is_in_recovery();&quot;</span></span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a><span class="co"># must return: t</span></span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Re-run db-lb install if needed</span></span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> bash /tmp/invoice-db-lb.sh invoice-db-lb 10.0.2.20 10.0.2.10 10.0.2.11 10.0.2.12</span></code></pre></div>
+<hr />
+<h3 id="fix-e-db-works-but-app-shows-relation-does-not-exist">Fix E — DB
+works but app shows “relation does not exist”</h3>
+<p>Database is up but schema was not migrated. On <strong>app1</strong>
+(repeat on app2/app3 if needed):</p>
+<div class="sourceCode" id="cb25"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> <span class="at">-u</span> siwapp bash <span class="at">-c</span> <span class="st">&#39;</span></span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a><span class="st">  export MIX_ENV=prod</span></span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a><span class="st">  export DATABASE_URL=ecto://siwapp:StrongDBPassword@10.0.2.20/siwapp_prod</span></span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a><span class="st">  export SECRET_KEY_BASE=$(grep SECRET_KEY_BASE /etc/default/siwapp | cut -d= -f2)</span></span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a><span class="st">  cd /var/www/siwapp</span></span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a><span class="st">  mix ecto.create</span></span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a><span class="st">  mix ecto.migrate</span></span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a><span class="st">  mix siwapp.demo force</span></span>
+<span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a><span class="st">&#39;</span></span>
+<span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> systemctl restart siwapp</span>
+<span id="cb25-11"><a href="#cb25-11" aria-hidden="true" tabindex="-1"></a><span class="ex">systemctl</span> status siwapp</span></code></pre></div>
+<p>Verify in log:</p>
+<div class="sourceCode" id="cb26"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> tail <span class="at">-30</span> /var/log/siwapp-install.log</span></code></pre></div>
+<hr />
+<h3 id="fix-f-full-db-tier-recovery-order-matters">Fix F — Full DB tier
+recovery (order matters)</h3>
+<p>Only if multiple nodes failed. <strong>Do not skip
+order.</strong></p>
+<ol type="1">
+<li><strong>db1</strong> (primary) — must complete first<br />
+</li>
+<li><strong>db2, db3</strong> (replicas) — wait for db1 port 5432 +
+replication slots<br />
+</li>
+<li><strong>db-lb</strong> — wait for all three DB nodes<br />
+</li>
+<li><strong>app1–3</strong> — wait for db-lb port 5432</li>
+</ol>
+<p>After each step, confirm in the install log:</p>
+<div class="sourceCode" id="cb27"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> grep <span class="at">-E</span> <span class="st">&quot;install complete|ERROR|failed&quot;</span> /var/log/siwapp-install.log <span class="kw">|</span> <span class="fu">tail</span> <span class="at">-10</span></span></code></pre></div>
+<hr />
+<h2 id="decision-tree">Decision tree</h2>
+<pre><code>terraform apply finished?
+  |
+  +-- Wait 30 minutes
+  |
+  +-- Check /var/log/siwapp-install.log on db1 (Step 3A)
+        |
+        +-- Still installing?  --&gt; Wait; do not intervene
+        +-- apt/NAT errors?    --&gt; Fix A
+        +-- db1 postgresql down? --&gt; Fix B
+        +-- db2/db3 basebackup fail? --&gt; Fix C (db1 must be healthy first)
+        +-- db-lb port 5432 closed?  --&gt; Fix D
+        +-- psql to 10.0.2.20 OK but no tables? --&gt; Fix E
+        +-- DB OK, browser fails?  --&gt; Check app: systemctl status siwapp on 10.0.2.30</code></pre>
+<hr />
+<h2 id="customer-checklist">Customer checklist</h2>
+<ul class="task-list">
+<li><label><input type="checkbox"></input>Waited <strong>30 minutes</strong>
+after <code>terraform apply</code></label></li>
+<li><label><input type="checkbox"></input>Checked
+<code>/tmp/siwapp-health-*.log</code> on laptop (Step 3E)</label></li>
+<li><label><input type="checkbox"></input>SSH to db1 works (Step
+2)</label></li>
+<li><label><input type="checkbox"></input><code>/var/log/siwapp-install.log</code> on db1 shows
+<strong>install complete</strong> (Step 3A)</label></li>
+<li><label><input type="checkbox"></input><code>pg_is_in_recovery()</code> =
+<strong>f</strong> on 10.0.2.10 (Step 4A)</label></li>
+<li><label><input type="checkbox"></input><code>pg_is_in_recovery()</code> =
+<strong>t</strong> on 10.0.2.11 and 10.0.2.12 (Step 4B)</label></li>
+<li><label><input type="checkbox"></input><code>psql -h 10.0.2.20</code>
+returns <code>SELECT 1</code> (Step 4C)</label></li>
+<li><label><input type="checkbox"></input><code>\dt</code> shows tables, or
+Fix E applied (Step 5)</label></li>
+<li><label><input type="checkbox"></input>Browser loads
+<code>http://&lt;APP_LB_EIP&gt;</code> and login works (Step
+5)</label></li>
+</ul>
+<hr />
+<h2 id="support-information-to-collect-before-escalating">Support
+information to collect before escalating</h2>
+<p>Copy and send these outputs:</p>
+<div class="sourceCode" id="cb29"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="co"># From each DB node</span></span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a><span class="fu">hostname</span></span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> tail <span class="at">-50</span> /var/log/siwapp-install.log</span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> systemctl status postgresql</span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> journalctl <span class="at">-u</span> postgresql <span class="at">--no-pager</span> <span class="at">-n</span> 20</span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a><span class="co"># From db-lb</span></span>
+<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> systemctl status haproxy</span>
+<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a><span class="bu">echo</span> <span class="st">&quot;show stat&quot;</span> <span class="kw">|</span> <span class="fu">sudo</span> socat stdio /var/run/haproxy/admin.sock <span class="kw">|</span> <span class="fu">grep</span> pg</span>
+<span id="cb29-10"><a href="#cb29-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-11"><a href="#cb29-11" aria-hidden="true" tabindex="-1"></a><span class="co"># From laptop</span></span>
+<span id="cb29-12"><a href="#cb29-12" aria-hidden="true" tabindex="-1"></a><span class="ex">terraform</span> output app_lb_public_ip</span>
+<span id="cb29-13"><a href="#cb29-13" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span> <span class="va">$(</span><span class="fu">ls</span> <span class="at">-t</span> /tmp/siwapp-health-<span class="pp">*</span>.log <span class="kw">|</span> <span class="fu">head</span> <span class="at">-1</span><span class="va">)</span> <span class="kw">|</span> <span class="fu">tail</span> <span class="at">-40</span></span></code></pre></div>
+<hr />
+<p><em>Document version: June 2026 — Siwapp-on-AWS v10/v11</em></p>
+</body>
+</html>

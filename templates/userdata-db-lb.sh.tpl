@@ -7,6 +7,19 @@
 exec > /var/log/siwapp-install.log 2>&1
 set -euo pipefail
 
+log_db_troubleshoot_footer() {
+  echo ""
+  echo "=============================================="
+  echo " DB TROUBLESHOOTING"
+  echo "=============================================="
+  echo " sudo tail -100 /var/log/siwapp-install.log"
+  echo " sudo systemctl status haproxy"
+  echo " sudo /usr/local/bin/pg_role_check.sh"
+  echo " Guide: https://github.com/chandrapati/Siwapp-on-AWS/blob/main/docs/DB-Troubleshooting-Guide.md"
+  echo "=============================================="
+}
+trap 'log_db_troubleshoot_footer' ERR
+
 # Force IPv4 for apt - NAT Gateway does not route IPv6
 echo 'Acquire::ForceIPv4 "true";' > /etc/apt/apt.conf.d/99force-ipv4
 
@@ -124,3 +137,4 @@ bash /tmp/invoice-db-lb.sh "${hostname}" "${my_ip}" "${db1_ip}" "${db2_ip}" "${d
 echo "=============================================="
 echo " DB-LB install complete - $(date)"
 echo "=============================================="
+log_db_troubleshoot_footer
