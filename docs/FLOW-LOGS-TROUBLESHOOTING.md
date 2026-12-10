@@ -198,5 +198,6 @@ Include:
 
 ## Related docs
 
+- [Non-agent options](./NON-AGENT-OPTIONS.md) — AWS connector without a host agent; copy-paste customer follow-up
 - [CSW AWS Connector Guide](https://github.com/chandrapati/csw-aws-connector) — connector setup and flow log requirements
 - [DB Troubleshooting](./DB-Troubleshooting-Guide.md) — if app/client traffic generator never started

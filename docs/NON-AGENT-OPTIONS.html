@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang xml:lang>
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Cisco Secure Workload — Non-Agent Options</title>
+  <style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+
+ul.task-list[class]{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+font-size: inherit;
+width: 0.8em;
+margin: 0 0.8em 0.2em -1.6em;
+vertical-align: middle;
+}
+.display.math{display: block; text-align: center; margin: 0.5rem auto;}
+</style>
+  <link href="data:application/octet-stream;base64,Ym9keXtmb250LWZhbWlseTotYXBwbGUtc3lzdGVtLEJsaW5rTWFjU3lzdGVtRm9udCwiU2Vnb2UgVUkiLHNhbnMtc2VyaWY7bWF4LXdpZHRoOjkwMHB4O21hcmdpbjoycmVtIGF1dG87cGFkZGluZzowIDEuNXJlbTtjb2xvcjojMWExYTJlO2xpbmUtaGVpZ2h0OjEuNjV9aDF7Zm9udC1zaXplOjEuOHJlbTtib3JkZXItYm90dG9tOjJweCBzb2xpZCAjMDA1MDczO3BhZGRpbmctYm90dG9tOi41cmVtO2NvbG9yOiMwMDUwNzN9aDJ7Zm9udC1zaXplOjEuM3JlbTttYXJnaW4tdG9wOjJyZW07Y29sb3I6IzAwNTA3M31oM3tmb250LXNpemU6MS4xcmVtO2NvbG9yOiMzMzN9Y29kZXtiYWNrZ3JvdW5kOiNmNGY0ZjQ7cGFkZGluZzouMTVlbSAuNGVtO2JvcmRlci1yYWRpdXM6M3B4O2ZvbnQtc2l6ZTouOWVtfXByZXtiYWNrZ3JvdW5kOiNmNGY0ZjQ7cGFkZGluZzoxcmVtO2JvcmRlci1yYWRpdXM6NHB4O292ZXJmbG93LXg6YXV0bzt3aGl0ZS1zcGFjZTpwcmUtd3JhcDt3b3JkLWJyZWFrOmJyZWFrLXdvcmR9dGFibGV7Ym9yZGVyLWNvbGxhcHNlOmNvbGxhcHNlO3dpZHRoOjEwMCU7bWFyZ2luOjFyZW0gMDtmb250LXNpemU6LjkyZW19dGh7YmFja2dyb3VuZDojMDA1MDczO2NvbG9yOiNmZmY7cGFkZGluZzouNXJlbSAuNzVyZW07dGV4dC1hbGlnbjpsZWZ0fXRke3BhZGRpbmc6LjQ1cmVtIC43NXJlbTtib3JkZXItYm90dG9tOjFweCBzb2xpZCAjZTJlMmUyfXRyOm50aC1jaGlsZChldmVuKSB0ZHtiYWNrZ3JvdW5kOiNmOWY5Zjl9YmxvY2txdW90ZXtib3JkZXItbGVmdDo0cHggc29saWQgIzAwNTA3MzttYXJnaW46MDtwYWRkaW5nOi41cmVtIDFyZW07YmFja2dyb3VuZDojZjBmN2ZiO2NvbG9yOiM0NDR9YXtjb2xvcjojMDA2NmNjfQo=" rel="stylesheet" />
+</head>
+<body>
+<h1 id="cisco-secure-workload-non-agent-options">Cisco Secure Workload —
+Non-Agent Options</h1>
+<p><strong>Repository:</strong> <a href="https://github.com/chandrapati/Siwapp-on-AWS">Siwapp-on-AWS</a><br />
+<strong>Audience:</strong> customer follow-up after a Secure Workload
+(CSW) lab or architecture session<br />
+<strong>HTML:</strong> <a href="./NON-AGENT-OPTIONS.html">NON-AGENT-OPTIONS.html</a></p>
+<blockquote>
+<p>Community reference from Cisco Solutions Engineering — not an
+official Cisco product document. Authoritative pages: <a href="https://www.cisco.com/c/en/us/td/docs/security/workload_security/secure_workload/user-guide/4_0/cisco-secure-workload-user-guide-saas-v40/m-connectors.html">Configure
+and Manage Connectors (SaaS 4.0)</a> and the <a href="https://www.cisco.com/c/m/en_us/products/security/secure-workload-compatibility-matrix.html">Compatibility
+Matrix</a>.</p>
+</blockquote>
+<hr />
+<h2 id="direct-answer">Direct answer</h2>
+<p><strong>Yes — this AWS three-tier app can be inventoried, mapped, and
+(when you choose) segmented without installing a Secure Workload agent
+on any EC2 instance.</strong></p>
+<p>Secure Workload’s <strong>AWS Cloud Connector</strong> talks to AWS
+APIs over HTTPS. There is <strong>no ingest virtual appliance</strong>
+and <strong>no host software</strong> on the VMs. This Terraform package
+already publishes <strong>VPC flow logs to S3</strong> in the field set
+the connector needs, and every instance carries <strong>application /
+tier tags</strong> the connector imports as labels.</p>
+<p>The host agent remains available on the same policy engine when you
+want process, user, package/CVE, and host-firewall depth. Agent and
+agentless are one product, not two SKUs.</p>
+<hr />
+<h2 id="reply-you-can-send">Reply you can send</h2>
+<p>Copy, paste, and trim:</p>
+<blockquote>
+<p>Follow-up on non-agent options, as requested.</p>
+<p>For the AWS three-tier Siwapp environment we walked: <strong>Cisco
+Secure Workload can do this without a host agent.</strong> The AWS Cloud
+Connector (no virtual appliance) imports EC2 inventory and tags, ingests
+VPC flow logs from S3, and — when you turn on segmentation — programs
+<strong>native AWS Security Groups</strong> from the same label-based
+policy you would use with agents. The lab already emits CSW-format flow
+logs to a private S3 bucket; the remaining step is to point the
+connector at that VPC and bucket.</p>
+<p>What you get without an agent: workload inventory, L3/L4
+conversations, Automatic Policy Discovery, simulate / would-block, and
+cloud-native enforcement at the ENI.</p>
+<p>What the optional host agent adds on the same console: process and
+user on the flow, installed packages and CVEs, host OS firewall
+enforcement, and forensics / MITRE. Use it where that depth is required;
+leave it off where a host agent is not an option.</p>
+<p>The same pattern exists outside this lab: Azure NSGs, GCP VPC
+firewalls, NetFlow/IPFIX and ERSPAN for devices that will never take an
+agent, Cisco Secure Firewall (NSEL + dynamic objects + CVE→IPS), F5 /
+NetScaler at the VIP, and ACI contracts. In-network zone / ring-fence
+coverage is available today on <strong>Hypershield on the Nexus Smart
+Switch</strong> (its own controller). Agentless Kubernetes (CNI policy
+from CSW, no node DaemonSet) and a CSW connector into the Smart Switch
+controller are <strong>on the product roadmap</strong>.</p>
+<p>Happy to run the AWS-connector walk on this lab next — inventory and
+flows first, Security Group enforcement only after the policy is
+reviewed.</p>
+</blockquote>
+<hr />
+<h2 id="what-you-can-do-on-this-lab-without-an-agent">What you can do on
+this lab without an agent</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Capability</th>
+<th>How</th>
+<th>In this package</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Inventory + labels</strong></td>
+<td>AWS connector <strong>Gather Labels</strong> — EC2 (and ENI) tags
+become <code>orchestrator_*</code> labels</td>
+<td><strong>Yes.</strong> Instances are tagged
+<code>Application=Siwapp</code>, <code>App=Invoice</code>,
+<code>Tier</code>, <code>Role</code>, <code>Environment</code>,
+<code>Name</code></td>
+</tr>
+<tr class="even">
+<td><strong>Traffic visibility</strong></td>
+<td>AWS connector <strong>Flow Log Ingestion</strong> — VPC-level logs
+from <strong>S3 only</strong> (not CloudWatch)</td>
+<td><strong>Yes.</strong> See <a href="./FLOW-LOGS-TROUBLESHOOTING.md"><code>FLOW-LOGS-TROUBLESHOOTING.md</code></a></td>
+</tr>
+<tr class="odd">
+<td><strong>Policy discovery (ADM)</strong></td>
+<td>Flow summaries → application map and allow-list draft</td>
+<td><strong>Yes</strong>, once flows are in the tenant</td>
+</tr>
+<tr class="even">
+<td><strong>Simulate / would-block</strong></td>
+<td>Analyze policy before it hits Security Groups</td>
+<td><strong>Yes</strong></td>
+</tr>
+<tr class="odd">
+<td><strong>Enforcement</strong></td>
+<td>Connector <strong>Segmentation</strong> programs <strong>native AWS
+Security Groups</strong> (allow-list + workspace catch-all Deny)</td>
+<td><strong>Available.</strong> Leave it off until the workspace is
+reviewed. Enabling Segmentation <strong>replaces</strong> the VPC’s
+Security Groups; CSW backs them up and restores on disable</td>
+</tr>
+</tbody>
+</table>
+<p>This stack does <strong>not</strong> install a CSW agent. The traffic
+generator (<code>invoice-client</code>) is there so the connector has
+HTTP and HTTPS conversations to map.</p>
+<h3 id="connector-settings-for-this-vpc">Connector settings for this
+VPC</h3>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>CSW UI</td>
+<td><strong>Manage → Workloads → Connectors → AWS</strong></td>
+</tr>
+<tr class="even">
+<td>Capabilities to start</td>
+<td><strong>Gather Labels</strong> + <strong>Flow Log
+Ingestion</strong>. Leave <strong>Segmentation</strong> off</td>
+</tr>
+<tr class="odd">
+<td>Region</td>
+<td><code>terraform output</code> / <code>aws_region</code> in
+<code>terraform.tfvars</code></td>
+</tr>
+<tr class="even">
+<td>VPC CIDR</td>
+<td><code>10.0.0.0/16</code> (override: <code>vpc_cidr</code>)</td>
+</tr>
+<tr class="odd">
+<td>VPC ID</td>
+<td><code>terraform output -raw vpc_id</code></td>
+</tr>
+<tr class="even">
+<td>S3 bucket (name, not ARN)</td>
+<td><code>terraform output -raw flow_logs_s3_bucket</code></td>
+</tr>
+<tr class="odd">
+<td>Filter in <strong>Investigate → Traffic</strong></td>
+<td><code>10.0.0.0/16</code></td>
+</tr>
+</tbody>
+</table>
+<p>IAM: download the CloudFormation template from the connector wizard
+and deploy it in the same AWS account as the bucket. Role-based
+authentication (assume-role + External ID) is the preferred pattern.</p>
+<p>Step-by-step wizard: <a href="https://github.com/chandrapati/csw-aws-connector">csw-aws-connector</a>.
+Official: <a href="https://www.cisco.com/c/en/us/td/docs/security/workload_security/secure_workload/user-guide/4_0/cisco-secure-workload-user-guide-saas-v40/m-connectors.html">AWS
+Connector (SaaS 4.0)</a>.</p>
+<hr />
+<h2 id="agent-vs-agentless-one-policy-engine">Agent vs agentless — one
+policy engine</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Outcome</th>
+<th>AWS connector (this lab)</th>
+<th>Host agent (optional add)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>See the workload in inventory</td>
+<td>EC2 + tags</td>
+<td>Agent registration + tags/labels</td>
+</tr>
+<tr class="even">
+<td>See conversations</td>
+<td>VPC flow logs (L3/L4, ACCEPT + REJECT)</td>
+<td>Host flow export, including process / user when the flow lives long
+enough</td>
+</tr>
+<tr class="odd">
+<td>Discover allow-list (ADM)</td>
+<td>From ingested flows</td>
+<td>From ingested flows + richer context</td>
+</tr>
+<tr class="even">
+<td>Enforce</td>
+<td>Native <strong>Security Groups</strong> on the ENI</td>
+<td>Native OS firewall (Linux nftables / iptables, Windows WFP or
+WAF)</td>
+</tr>
+<tr class="odd">
+<td>Packages, CVEs, open ports</td>
+<td>Cloud inventory</td>
+<td>Agent package and vuln inventory</td>
+</tr>
+<tr class="even">
+<td>Forensics / MITRE on the host</td>
+<td>—</td>
+<td>Forensics profile on the agent</td>
+</tr>
+<tr class="odd">
+<td>Overlapping IPs (shared address space)</td>
+<td>Address + cloud tags</td>
+<td>Workload identity (labels + machine id)</td>
+</tr>
+</tbody>
+</table>
+<p>Use the connector where a host agent is not an option (managed
+service, locked OS, change-window). Add the agent on the same scopes
+when you want host-level evidence or host-firewall enforcement. Mixed
+mode in one tenant is expected.</p>
+<p><strong>NVIDIA BlueField DPU</strong> is the third placement: the CSW
+agent runs on the DPU’s ARM cores (DOCA / OVS), and the <strong>guest OS
+stays untouched</strong>. That is still an agent, just not in the VM. It
+is GA on CSW 4.0 and is a different product from Hypershield on the
+Smart Switch.</p>
+<hr />
+<h2 id="non-agent-options-outside-this-lab">Non-agent options outside
+this lab</h2>
+<p>Same Secure Workload policy intent; different enforcement and
+telemetry points.</p>
+<h3 id="cloud-connectors-no-virtual-appliance">Cloud connectors (no
+virtual appliance)</h3>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Cloud</th>
+<th>Inventory</th>
+<th>Flows</th>
+<th>Enforcement</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>AWS</strong> (this lab)</td>
+<td>EC2 / ENI tags</td>
+<td>VPC flow logs → <strong>S3</strong></td>
+<td>Security Groups</td>
+</tr>
+<tr class="even">
+<td><strong>Azure</strong></td>
+<td>VM tags</td>
+<td>VNet flow logs</td>
+<td>Network Security Groups</td>
+</tr>
+<tr class="odd">
+<td><strong>GCP</strong></td>
+<td>GCE labels</td>
+<td>VPC flow logs</td>
+<td>VPC firewall rules</td>
+</tr>
+</tbody>
+</table>
+<p>Guides: <a href="https://github.com/chandrapati/csw-aws-connector">AWS</a> · <a href="https://github.com/chandrapati/csw-azure-connector">Azure</a> · <a href="https://github.com/chandrapati/csw-gcp-connector">GCP</a>.</p>
+<h3 id="network-and-load-balancer-connectors-ingest-appliance">Network
+and load-balancer connectors (ingest appliance)</h3>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Connector</th>
+<th>Visibility</th>
+<th>Enforcement</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>NetFlow v9 / IPFIX</strong></td>
+<td>Switches, routers, and anything that exports NetFlow/IPFIX</td>
+<td>Surrounding policy + fabric/firewall points below</td>
+</tr>
+<tr class="even">
+<td><strong>ERSPAN / SPAN</strong></td>
+<td>Packet-mirror path for hosts and OT/IoT that will not run an
+agent</td>
+<td>Surrounding policy</td>
+</tr>
+<tr class="odd">
+<td><strong>Cisco Secure Firewall (NSEL)</strong></td>
+<td>Firewall flow</td>
+<td>Dynamic objects on FTD/FMC; <strong>CVE → IPS virtual patch</strong>
+is GA in CSW 4.0</td>
+</tr>
+<tr class="even">
+<td><strong>F5 BIG-IP</strong></td>
+<td>IPFIX + virtual-server inventory / <code>service_name</code> labels
+(LTM is enough to read)</td>
+<td>AFM Network Firewall policy on the virtual server (<strong>AFM
+licensed and provisioned</strong>)</td>
+</tr>
+<tr class="odd">
+<td><strong>Citrix NetScaler</strong></td>
+<td>AppFlow / IPFIX + virtual-server labels</td>
+<td>ACL on the VIP</td>
+</tr>
+</tbody>
+</table>
+<p>F5 visibility vs AFM: <a href="https://github.com/chandrapati/csw-f5-integration">csw-f5-integration</a>.
+NetFlow: <a href="https://github.com/chandrapati/csw-netflow-integration">csw-netflow-integration</a>.
+ERSPAN: <a href="https://github.com/chandrapati/csw-erspan-integration">csw-erspan-integration</a>.
+Secure Firewall: <a href="https://github.com/chandrapati/CSW-Secure-Firewall-Integration-Guide">CSW-Secure-Firewall-Integration-Guide</a>.</p>
+<h3 id="identity-for-machines-that-will-not-take-an-agent">Identity for
+machines that will not take an agent</h3>
+<p>Install the Windows agent on <strong>Active Directory domain
+controllers</strong> with <strong>Report Users</strong> enabled. That
+path maps IP → logged-on user for domain-joined machines, including
+hosts with no CSW agent of their own. Pair it with the <strong>Identity
+Connector</strong> for group catalog. Edge is not required for that
+design.</p>
+<h3 id="in-network-cisco-portfolio-complementary">In-network (Cisco
+portfolio — complementary)</h3>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Point</th>
+<th>What it does today</th>
+<th>Relationship to CSW</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>ACI</strong></td>
+<td>EPG / contract enforcement on the leaf</td>
+<td>CSW already renders the same intent to ACI</td>
+</tr>
+<tr class="even">
+<td><strong>Cisco Secure Firewall</strong></td>
+<td>Segment-edge allow-list + threat services</td>
+<td>CSW provisions dynamic objects and CVE→IPS</td>
+</tr>
+<tr class="odd">
+<td><strong>Hypershield on Nexus Smart Switch (N9300)</strong></td>
+<td>Line-rate L3/L4 zone / ring-fence in the fabric</td>
+<td><strong>Separate product</strong> with its <strong>own on-prem
+controller</strong>. Use it when the requirement is agentless coverage
+at the leaf. A CSW connector into that controller is <strong>on the
+product roadmap</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Live Protect is <strong>GA on Nexus switches</strong>. Live Protect
+for applications is a <strong>Hypershield</strong> product (beta in
+Cloud Control). Keep those two sentences separate.</p>
+<hr />
+<h2 id="kubernetes">Kubernetes</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Today</th>
+<th>Direction</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Secure Workload coverage is the <strong>DaemonSet on every
+node</strong></td>
+<td><strong>Agentless Kubernetes</strong> — Hubble / ADM / policy
+lifecycle, enforcement via <strong>Cilium Network Policy</strong> on
+Cilium/INK and <strong>Kubernetes NetworkPolicy</strong> on other CNIs,
+<strong>without a host agent on the node</strong> — is <strong>on the
+product roadmap</strong></td>
+</tr>
+</tbody>
+</table>
+<p>This Siwapp package is <strong>EC2</strong>, not EKS. The AWS
+connector can discover EKS metadata when you enable Kubernetes on the
+VPC; private EKS needs a <strong>Secure Connector</strong> tunnel.</p>
+<hr />
+<h2 id="licensing-quoting-conversion">Licensing (quoting
+conversion)</h2>
+<p>Confirm numbers on the <strong>Cisco Offer Description / account-team
+quote</strong>. This table is quoting conversion; it is not a
+public-datasheet line.</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Source</th>
+<th>How it counts</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Each <strong>cloud VM</strong> seen by the AWS/Azure/GCP
+connector</td>
+<td><strong>1</strong> workload license — same 1:1 as a software agent.
+Agentless AWS is an <strong>operational</strong> choice, not a cheaper
+SKU</td>
+</tr>
+<tr class="even">
+<td>Each <strong>software agent</strong></td>
+<td><strong>1</strong> workload license</td>
+</tr>
+<tr class="odd">
+<td>Each <strong>Kubernetes node</strong> (DaemonSet today)</td>
+<td><strong>10</strong> workload licenses (node, not pod)</td>
+</tr>
+<tr class="even">
+<td>Each <strong>NetFlow / SPAN / ERSPAN / Secure Firewall NSEL
+connector instance</strong></td>
+<td><strong>50</strong> workload licenses <strong>per connector
+instance</strong> (not 50 unique IPs per license)</td>
+</tr>
+<tr class="odd">
+<td>Each <strong>F5 / NetScaler backend without an agent</strong></td>
+<td><strong>1</strong> workload license</td>
+</tr>
+<tr class="even">
+<td>ISE pxGrid / AnyConnect NVM <strong>user session</strong></td>
+<td><strong>1</strong> <strong>endpoint</strong> license
+(<code>C1-TAAS-ENDPT-K9</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>Public citations: <a href="https://www.cisco.com/c/en/us/products/collateral/data-center-analytics/tetration-analytics/cisco-secure-workload-dsv3a.html">Platform
+Datasheet</a> (workload equivalents; cloud-connector workloads require
+licenses) and the <a href="https://www.cisco.com/c/dam/en_us/about/doing_business/legal/seula/cisco-secure-workload.pdf">SEULA</a>.</p>
+<p>Cloud Protection Suite licenses can be <strong>shared</strong> across
+Secure Workload, Hypershield, and Isovalent. Sharing the pool is
+<strong>not an entitlement to all three</strong>.</p>
+<hr />
+<h2 id="suggested-next-session-this-lab">Suggested next session (this
+lab)</h2>
+<ol type="1">
+<li>Confirm S3 has files:
+<code>bash scripts/verify-flow-logs.sh</code>.</li>
+<li>Create the AWS connector: Gather Labels + Flow Log Ingestion; paste
+the bucket name from
+<code>terraform output -raw flow_logs_s3_bucket</code>.</li>
+<li>Wait 10–15 minutes after new <code>.log.gz</code> objects land, then
+<strong>Investigate → Traffic</strong> filtered to
+<code>10.0.0.0/16</code>.</li>
+<li>Confirm labels: <code>orchestrator_system/orch_type = AWS</code> and
+<code>orchestrator_Application = Siwapp</code> (tag keys become
+<code>orchestrator_&lt;key&gt;</code>).</li>
+<li>Run Automatic Policy Discovery on the Siwapp scope. Keep enforcement
+off.</li>
+<li><strong>Only if requested:</strong> enable workspace enforcement,
+then enable Segmentation on the VPC. CSW replaces Security Groups; it
+also backs them up. Keep an independent SG export.</li>
+</ol>
+<p>Do not enable Segmentation on a VPC whose workspace is still in
+visibility — that combination leaves the VPC allowing all traffic.</p>
+<hr />
+<h2 id="related">Related</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Resource</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><a href="./FLOW-LOGS-TROUBLESHOOTING.md"><code>FLOW-LOGS-TROUBLESHOOTING.md</code></a></td>
+<td>S3 empty / CSW empty</td>
+</tr>
+<tr class="even">
+<td><a href="https://github.com/chandrapati/csw-aws-connector">csw-aws-connector</a></td>
+<td>Wizard, IAM, SG backup/restore</td>
+</tr>
+<tr class="odd">
+<td><a href="https://github.com/chandrapati/CSW-Agent-Installation-Guide">CSW-Agent-Installation-Guide</a></td>
+<td>When you add host agents later</td>
+</tr>
+<tr class="even">
+<td><a href="https://github.com/chandrapati/CSW-Policy-Lifecycle">CSW-Policy-Lifecycle</a></td>
+<td>Discover → simulate → enforce</td>
+</tr>
+<tr class="odd">
+<td><a href="https://www.cisco.com/c/en/us/td/docs/security/workload_security/secure_workload/user-guide/4_0/cisco-secure-workload-user-guide-saas-v40/m-connectors.html">Official
+connectors guide</a></td>
+<td>Product documentation</td>
+</tr>
+</tbody>
+</table>
+</body>
+</html>

@@ -10,7 +10,7 @@ resource "aws_vpc" "siwapp" {
   enable_dns_hostnames             = true
   assign_generated_ipv6_cidr_block = false # disable IPv6 on VPC
 
-  tags = merge(local.common_tags, { Name = "siwapp-vpc" })
+  tags = merge(local.common_tags, local.csw_label_tags, { Name = "siwapp-vpc" })
 }
 
 # -- Internet Gateway ----------------------------------------------------------

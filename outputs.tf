@@ -88,6 +88,30 @@ output "key_pair_file" {
   value       = "${path.module}/${var.key_pair_name}.pem"
 }
 
+# -- VPC (CSW AWS connector) ---------------------------------------------------
+output "vpc_id" {
+  description = "VPC ID to select in the CSW AWS connector wizard"
+  value       = aws_vpc.siwapp.id
+}
+
+output "vpc_cidr" {
+  description = "VPC CIDR to filter in CSW Investigate → Traffic"
+  value       = aws_vpc.siwapp.cidr_block
+}
+
+output "csw_connector_checklist" {
+  description = "Values to paste into the CSW AWS connector (agentless path)"
+  value       = <<-EOT
+    CSW UI: Manage → Workloads → Connectors → AWS
+    Start with: Gather Labels + Flow Log Ingestion (leave Segmentation off)
+    Region:     ${var.aws_region}
+    VPC ID:     ${aws_vpc.siwapp.id}
+    VPC CIDR:   ${aws_vpc.siwapp.cidr_block}
+    S3 bucket:  ${aws_s3_bucket.flow_logs.id}
+    Guide:      docs/NON-AGENT-OPTIONS.md
+  EOT
+}
+
 # -- VPC Flow Logs -------------------------------------------------------------
 output "flow_logs_s3_bucket" {
   description = "S3 bucket name for VPC flow logs"

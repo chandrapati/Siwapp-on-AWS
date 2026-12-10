@@ -50,10 +50,11 @@ resource "aws_instance" "db1" {
     aws_route_table_association.private,
   ]
 
-  tags = merge(local.common_tags, {
+  tags = merge(local.common_tags, local.csw_label_tags, {
     Name     = local.db1_hostname
     Hostname = local.db1_hostname
     Role     = "db-primary"
+    Tier     = "Database"
   })
 }
 
@@ -89,10 +90,11 @@ resource "aws_instance" "db2" {
     aws_route_table_association.private,
   ]
 
-  tags = merge(local.common_tags, {
+  tags = merge(local.common_tags, local.csw_label_tags, {
     Name     = local.db2_hostname
     Hostname = local.db2_hostname
     Role     = "db-replica"
+    Tier     = "Database"
   })
 }
 
@@ -128,10 +130,11 @@ resource "aws_instance" "db3" {
     aws_route_table_association.private,
   ]
 
-  tags = merge(local.common_tags, {
+  tags = merge(local.common_tags, local.csw_label_tags, {
     Name     = local.db3_hostname
     Hostname = local.db3_hostname
     Role     = "db-replica"
+    Tier     = "Database"
   })
 }
 
@@ -170,10 +173,11 @@ resource "aws_instance" "db_lb" {
     aws_route_table_association.private,
   ]
 
-  tags = merge(local.common_tags, {
+  tags = merge(local.common_tags, local.csw_label_tags, {
     Name     = local.db_lb_hostname
     Hostname = local.db_lb_hostname
     Role     = "db-loadbalancer"
+    Tier     = "LoadBalancer"
   })
 }
 
@@ -213,10 +217,11 @@ resource "aws_instance" "app1" {
     aws_route_table_association.private,
   ]
 
-  tags = merge(local.common_tags, {
+  tags = merge(local.common_tags, local.csw_label_tags, {
     Name     = local.app1_hostname
     Hostname = local.app1_hostname
     Role     = "app-node"
+    Tier     = "Application"
   })
 }
 
@@ -252,10 +257,11 @@ resource "aws_instance" "app2" {
     aws_route_table_association.private,
   ]
 
-  tags = merge(local.common_tags, {
+  tags = merge(local.common_tags, local.csw_label_tags, {
     Name     = local.app2_hostname
     Hostname = local.app2_hostname
     Role     = "app-node"
+    Tier     = "Application"
   })
 }
 
@@ -291,10 +297,11 @@ resource "aws_instance" "app3" {
     aws_route_table_association.private,
   ]
 
-  tags = merge(local.common_tags, {
+  tags = merge(local.common_tags, local.csw_label_tags, {
     Name     = local.app3_hostname
     Hostname = local.app3_hostname
     Role     = "app-node"
+    Tier     = "Application"
   })
 }
 
@@ -330,10 +337,11 @@ resource "aws_instance" "app_lb" {
     app3_ip          = local.app3_ip
   }))
 
-  tags = merge(local.common_tags, {
+  tags = merge(local.common_tags, local.csw_label_tags, {
     Name     = local.app_lb_hostname
     Hostname = local.app_lb_hostname
     Role     = "app-loadbalancer"
+    Tier     = "LoadBalancer"
   })
 }
 
@@ -373,9 +381,10 @@ resource "aws_instance" "client" {
     aws_route_table_association.private,
   ]
 
-  tags = merge(local.common_tags, {
+  tags = merge(local.common_tags, local.csw_label_tags, {
     Name     = local.client_hostname
     Hostname = local.client_hostname
     Role     = "traffic-generator"
+    Tier     = "Client"
   })
 }
