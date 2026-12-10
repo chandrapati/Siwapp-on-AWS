@@ -147,6 +147,7 @@ Confirm numbers on the **Cisco Offer Description / account-team quote**. This ta
 | Each **Kubernetes node** (DaemonSet today) | **10** workload licenses (node, not pod) |
 | Each **NetFlow / SPAN / ERSPAN / Secure Firewall NSEL connector instance** | **50** workload licenses **per connector instance** (not 50 unique IPs per license) |
 | Each **F5 / NetScaler backend without an agent** | **1** workload license |
+| **VDI** desktop hosts / instances | **10 = 1** workload license |
 | ISE pxGrid / AnyConnect NVM **user session** | **1** **endpoint** license (`C1-TAAS-ENDPT-K9`) |
 
 Public citations: [Platform Datasheet](https://www.cisco.com/c/en/us/products/collateral/data-center-analytics/tetration-analytics/cisco-secure-workload-dsv3a.html) (workload equivalents; cloud-connector workloads require licenses) and the [SEULA](https://www.cisco.com/c/dam/en_us/about/doing_business/legal/seula/cisco-secure-workload.pdf).
