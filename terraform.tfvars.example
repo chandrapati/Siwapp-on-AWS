@@ -46,6 +46,8 @@ root_volume_size_gb = 20
 # =============================================================================
 # Tags
 # =============================================================================
+# extra_tags merge onto every resource. EC2 instances already carry CSW
+# agentless labels: Application=Siwapp, App=Invoice, Tier, Role, Environment.
 extra_tags = {
   Owner   = "sujit"
   Project = "siwapp-demo"

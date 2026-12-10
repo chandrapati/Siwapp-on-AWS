@@ -6,6 +6,8 @@ Terraform package for deploying Siwapp (open-source invoicing app) on AWS across
 a fully private multi-tier architecture with HAProxy load balancers, PostgreSQL
 primary-replica replication, and an automated traffic generator.
 
+# **Need the non-agent (no host agent) answer?** See [`docs/NON-AGENT-OPTIONS.md`](./docs/NON-AGENT-OPTIONS.md) ([HTML](./docs/NON-AGENT-OPTIONS.html)). This lab already publishes CSW-format VPC flow logs and application/tier tags for the AWS connector.
+
 # **Flow logs missing in CSW or S3?** See [`docs/FLOW-LOGS-TROUBLESHOOTING.md`](./docs/FLOW-LOGS-TROUBLESHOOTING.md) and run `bash scripts/verify-flow-logs.sh`.
 
 **Database trouble after deploy?** See the step-by-step guide in [`docs/DB-Troubleshooting-Guide.md`](./docs/DB-Troubleshooting-Guide.md) ([HTML](./docs/DB-Troubleshooting-Guide.html)). Install logs on DB nodes also print this link at the end of `/var/log/siwapp-install.log`.
@@ -43,7 +45,7 @@ NAT Gateway provides outbound internet for package installs.
 
 ## What's New in This Build
 
-- **Dual-scheme traffic generator.** The client EC2 now runs each cron tick over **both HTTP and HTTPS**, executing a full SIWAPP user journey per scheme: login (CSRF flow) → browse `/invoices`, `/invoices/new`, `/customers`, `/recurring_invoices`, `/series`, `/templates`, `/taxes` → POST a draft invoice. This gives CSW agents both cleartext and TLS flow visibility from the same client, plus a richer ADM dependency graph and continuous DB write traffic. Script: [`scripts/siwapp_client_generate_traffic.sh`](./scripts/siwapp_client_generate_traffic.sh). **Cron schedule is configurable** via `traffic_cron_schedule` in `terraform.tfvars` or `SIWAPP_CRON_SCHEDULE` on the install script (default: every minute).
+- **Dual-scheme traffic generator.** The client EC2 now runs each cron tick over **both HTTP and HTTPS**, executing a full SIWAPP user journey per scheme: login (CSRF flow) → browse `/invoices`, `/invoices/new`, `/customers`, `/recurring_invoices`, `/series`, `/templates`, `/taxes` → POST a draft invoice. This gives CSW (AWS connector flow logs or host agents) both cleartext and TLS flow visibility from the same client, plus a richer ADM dependency graph and continuous DB write traffic. Script: [`scripts/siwapp_client_generate_traffic.sh`](./scripts/siwapp_client_generate_traffic.sh). **Cron schedule is configurable** via `traffic_cron_schedule` in `terraform.tfvars` or `SIWAPP_CRON_SCHEDULE` on the install script (default: every minute).
 - **IPv6 auto-detect (graceful).** Set `auto_detect_ipv6 = true` in `terraform.tfvars` and your host's public IPv6 is added to the security group rules alongside your IPv4/32 (AWS SG natively splits `cidr_blocks` / `ipv6_cidr_blocks`). Detection is graceful: on v4-only networks the v6 lookup returns empty and is silently dropped — your `terraform plan` will never break because v6 wasn't reachable today. Manual CIDRs (v4 or v6) can still be appended via `allowed_cidrs`.
 
 ## Prerequisites
@@ -99,6 +101,9 @@ or `terraform apply`. If you switch networks, just re-run — no file edits need
 | `instance_private_ips` | All private IPs |
 | `detected_ipv4` | Auto-detected public IPv4 (from checkip.amazonaws.com) |
 | `effective_cidrs` | All CIDRs used in security groups (auto-detected + manual) |
+| `vpc_id` | VPC ID for the CSW AWS connector wizard |
+| `vpc_cidr` | CIDR to filter in CSW Investigate → Traffic (`10.0.0.0/16`) |
+| `csw_connector_checklist` | Region, VPC ID, CIDR, S3 bucket to paste into the AWS connector |
 | `flow_logs_s3_bucket` | S3 bucket name for VPC flow logs |
 | `flow_logs_view_command` | CLI command to list flow log files |
 | `key_pair_file` | Path to generated PEM key |
@@ -352,7 +357,7 @@ KEY=$(aws s3 ls "s3://${BUCKET}/vpc-flow-logs/" --recursive | tail -1 | awk '{pr
 aws s3 cp "s3://${BUCKET}/${KEY}" - | gunzip -c | head -1
 ```
 
-Configure the CSW AWS connector to ingest from this bucket (S3 destination only).
+Configure the CSW AWS connector to ingest from this bucket (S3 destination only). Agentless walkthrough (inventory, flows, optional Security Group enforcement): [`docs/NON-AGENT-OPTIONS.md`](./docs/NON-AGENT-OPTIONS.md). Connector paste-values: `terraform output csw_connector_checklist`.
 
 ---
 
@@ -484,6 +489,11 @@ terraform destroy
 ---
 
 ## Changelog
+
+### v13
+- **Non-agent CSW follow-up** — [`docs/NON-AGENT-OPTIONS.md`](./docs/NON-AGENT-OPTIONS.md): AWS Cloud Connector without a host agent (inventory, VPC flow logs, optional Security Group enforcement), copy-paste customer reply, other agentless paths, licensing conversion
+- EC2 (and VPC) tags for agentless labels: `Application=Siwapp`, `App=Invoice`, `Tier=Database|Application|LoadBalancer|Client`
+- Terraform outputs `vpc_id`, `vpc_cidr`, `csw_connector_checklist`
 
 ### v12
 - Added [`docs/DB-Troubleshooting-Guide.md`](./docs/DB-Troubleshooting-Guide.md) — customer runbook for PostgreSQL tier (log checks, verification, manual fixes)

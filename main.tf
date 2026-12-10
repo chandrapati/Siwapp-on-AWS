@@ -138,4 +138,11 @@ locals {
     Environment = var.environment
     ManagedBy   = "terraform"
   })
+
+  # CSW AWS connector (agentless) — EC2 instance tags become orchestrator_* labels.
+  # Application / App / Tier are the keys ADM and scopes use without a host agent.
+  csw_label_tags = {
+    Application = "Siwapp"
+    App         = "Invoice"
+  }
 }
