@@ -1,0 +1,265 @@
+{
+  "status": "example-not-applied",
+  "event": "CVE-2026-142748 NemesIIS and CVE-2026-105519 IIS path-equivalence",
+  "credit": "Click path: Tim Roth, Discover and Segment PHP servers (https://youtu.be/OSnb8eNuJHE) and Discover and Segment Vulnerabilities with CSW (https://youtu.be/AMrtjekxHto). Official education: Jason Maynard, Canadian Bacon Workload Demo Series (Inventory Filters, Vulnerabilities and Risk Reduction, SSH Risk Reduction, Forensics). Same workflow as csw-php-workloads and csw-java-workloads.",
+  "purpose": "Shrink who can open a connection to IIS / ASP.NET workloads while both Microsoft updates and a reboot are scheduled.",
+  "limitation": "An allowed front door can still deliver the HTTP request that reaches the bug. This file does not patch System.Web.dll or iisutil.dll and it was not sent to a cluster.",
+  "how_to_use": "Create filters in the CSW UI. In a LAB workspace (enforcement off), add Absolute rows A1–A5 first, then application rows P1–P6, then optional catch-all Deny. Analyze / quick_analysis before Enable enforcement. Operator runbook and Cursor prompts: docs/CSW-IIS-NemesIIS-Runbook.md. This JSON was not posted to an API.",
+  "port_shape": {
+    "proto_tcp": 6,
+    "proto_udp": 17,
+    "port": "[low, high], inclusive. Read from a Secure Workload policy object on 22 Oct 2026. Replace 80/443/1433 with the ports Flow Search shows."
+  },
+  "filters": [
+    {
+      "name": "IIS-NemesIIS-CVE",
+      "ui_query": "CVE = CVE-2026-142748",
+      "note": "Dynamic. Hosts leave after the 8 Dec .NET Framework update, a reboot, and the 24h CVE refresh."
+    },
+    {
+      "name": "IIS-PathEq-CVE",
+      "ui_query": "CVE = CVE-2026-105519",
+      "note": "Dynamic. Hosts leave after the 10 Dec Windows OOB, a reboot, and the 24h CVE refresh. The .NET update does not clear this filter."
+    },
+    {
+      "name": "IIS-DotNet-Pkg",
+      "ui_query": "Package Info = <exact .NET Framework name#version from a known IIS host Packages tab>",
+      "note": "Use this if the CVE feed has not mapped the ids yet. Match is inventory, not exploitability."
+    },
+    {
+      "name": "IIS-Role-Pkg",
+      "ui_query": "Package Info contains IIS",
+      "note": "Windows roles/features report as packages but the version can be 0 or 8. Presence only."
+    },
+    {
+      "name": "IIS-Web",
+      "ui_query": "CVE = CVE-2026-142748 OR CVE = CVE-2026-105519 OR Package Info = <dotnet name#version> OR Package Info contains IIS",
+      "note": "Union. Provider of the allow-list. One policy covers every matching host."
+    },
+    {
+      "name": "IIS-Internet-Facing",
+      "ui_query": "IIS-Web AND <your DMZ / edge label, or hosts with internet clients on 80/443 in Flow Search>",
+      "note": "Contain first. Tim Roth: Flows on the host answers whether it is publicly exposed."
+    },
+    {
+      "name": "IIS-2012",
+      "ui_query": "IIS-Web AND os_version contains 2012",
+      "note": "No Microsoft NemesIIS fix (ESU ended Oct 2026). Isolate or retire. CSW still enforces on these agents."
+    },
+    {
+      "name": "Approved-Edge",
+      "ui_query": "Hostname / subnet / label of the WAF, reverse proxy, or load balancer in front of this application."
+    },
+    {
+      "name": "App-DB",
+      "ui_query": "The database tier for this application only."
+    },
+    {
+      "name": "Admin-Jump",
+      "ui_query": "The administration jump host only."
+    },
+    {
+      "name": "WSUS-SCCM",
+      "ui_query": "The patch source those hosts actually use."
+    },
+    {
+      "name": "AD-DCs",
+      "ui_query": "Domain controllers. Required before catch-all Deny on Windows."
+    },
+    {
+      "name": "DNS-NTP",
+      "ui_query": "Resolvers and time sources the IIS hosts actually use."
+    },
+    {
+      "name": "Malicious-IPv4",
+      "ui_query": "Built-in Malicious inventories filter. Do not recreate.",
+      "note": "Refreshed every 24h. Jason Maynard Flow Analysis clip."
+    }
+  ],
+  "absolute_policies": [
+    {
+      "rank": "A1",
+      "name": "abs-deny-malicious-to-iis",
+      "action": "DENY",
+      "consumer": "Malicious-IPv4",
+      "provider": "IIS-Web",
+      "l4_params": [
+        { "proto": 6, "port": [80, 80] },
+        { "proto": 6, "port": [443, 443] }
+      ],
+      "note": "Standing block. Keep after the KBs if that matches your standard."
+    },
+    {
+      "rank": "A2",
+      "name": "abs-deny-iis-to-malicious",
+      "action": "DENY",
+      "consumer": "IIS-Web",
+      "provider": "Malicious-IPv4",
+      "l4_params": [
+        { "proto": 6, "port": [1, 65535] },
+        { "proto": 17, "port": [1, 65535] }
+      ],
+      "note": "Stops post-exploit download of GodPotato / miners / webshells to the Talos C2 set once those IPs are in Malicious inventories or a custom IOC filter."
+    },
+    {
+      "rank": "A3",
+      "name": "abs-allow-jump-mgmt-to-iis",
+      "action": "ALLOW",
+      "consumer": "Admin-Jump",
+      "provider": "IIS-Web",
+      "l4_params": [
+        { "proto": 6, "port": [3389, 3389] },
+        { "proto": 6, "port": [5985, 5986] },
+        { "proto": 6, "port": [8172, 8172] }
+      ],
+      "note": "Jason Maynard SSH Risk Reduction, with RDP/WinRM/IIS Manager instead of SSH. Drop 3389 if RDP is not required."
+    },
+    {
+      "rank": "A4",
+      "name": "abs-allow-wsus-to-iis",
+      "action": "ALLOW",
+      "consumer": "WSUS-SCCM",
+      "provider": "IIS-Web",
+      "l4_params": [
+        { "proto": 6, "port": [8530, 8531] },
+        { "proto": 6, "port": [445, 445] }
+      ]
+    },
+    {
+      "rank": "A5",
+      "name": "abs-isolate-2012",
+      "action": "DENY",
+      "consumer": "Other workloads in this scope",
+      "provider": "IIS-2012",
+      "l4_params": [
+        { "proto": 6, "port": [80, 80] },
+        { "proto": 6, "port": [443, 443] },
+        { "proto": 6, "port": [3389, 3389] },
+        { "proto": 6, "port": [5985, 5986] }
+      ],
+      "note": "Keep A3/A4 at higher rank so jump/WSUS still reach 2012 hosts until they are retired."
+    }
+  ],
+  "application_policies": [
+    {
+      "rank": "P1",
+      "name": "allow-edge-to-iis-http",
+      "action": "ALLOW",
+      "consumer": "Approved-Edge",
+      "provider": "IIS-Web",
+      "l4_params": [
+        { "proto": 6, "port": [80, 80] },
+        { "proto": 6, "port": [443, 443] }
+      ],
+      "note": "Tim Roth allow to the approved environment on the application port. Replace 80/443 with Flow Search. Exchange/SharePoint/WSUS/RD Web/Citrix often need extra ports. For internet-facing first, use provider IIS-Internet-Facing."
+    },
+    {
+      "rank": "P2",
+      "name": "allow-iis-to-app-db",
+      "action": "ALLOW",
+      "consumer": "IIS-Web",
+      "provider": "App-DB",
+      "l4_params": [{ "proto": 6, "port": [1433, 1433] }],
+      "note": "1433 is SQL Server. Use 3306 or 5432 if Flow Search shows those instead."
+    },
+    {
+      "rank": "P3",
+      "name": "allow-iis-to-ad",
+      "action": "ALLOW",
+      "consumer": "IIS-Web",
+      "provider": "AD-DCs",
+      "l4_params": [
+        { "proto": 6, "port": [88, 88] },
+        { "proto": 6, "port": [135, 135] },
+        { "proto": 6, "port": [389, 389] },
+        { "proto": 6, "port": [445, 445] },
+        { "proto": 6, "port": [636, 636] },
+        { "proto": 6, "port": [3268, 3269] }
+      ],
+      "note": "Required before catch-all Deny on domain-joined Windows."
+    },
+    {
+      "rank": "P4",
+      "name": "allow-iis-to-dns-ntp",
+      "action": "ALLOW",
+      "consumer": "IIS-Web",
+      "provider": "DNS-NTP",
+      "l4_params": [
+        { "proto": 17, "port": [53, 53] },
+        { "proto": 6, "port": [53, 53] },
+        { "proto": 17, "port": [123, 123] }
+      ]
+    },
+    {
+      "rank": "P5",
+      "name": "deny-other-to-iis-web",
+      "action": "DENY",
+      "consumer": "Other workloads in this scope",
+      "provider": "IIS-Web",
+      "l4_params": [
+        { "proto": 6, "port": [80, 80] },
+        { "proto": 6, "port": [443, 443] }
+      ],
+      "note": "Unapproved clients cannot open 80/443. The approved edge is still allowed by P1."
+    },
+    {
+      "rank": "P6",
+      "name": "deny-iis-east-west",
+      "action": "DENY",
+      "consumer": "IIS-Web",
+      "provider": "Other workloads in this scope",
+      "l4_params": [
+        { "proto": 6, "port": [80, 80] },
+        { "proto": 6, "port": [443, 443] },
+        { "proto": 6, "port": [445, 445] },
+        { "proto": 6, "port": [1433, 1433] },
+        { "proto": 6, "port": [3389, 3389] },
+        { "proto": 6, "port": [5985, 5986] }
+      ],
+      "note": "Tim Roth second rule: these servers are blocked to anything else inside the network. P2–P4 must already allow DB/AD/DNS."
+    }
+  ],
+  "catch_all": {
+    "when": "After A1–A5 and P1–P6 exist, Policy Analysis is clean, and the approved edge still works.",
+    "lab": "Set workspace catch-all to Deny. Confirm CSW agent last_config_fetch_at still moves. Confirm an unapproved client to 80/443 is dropped.",
+    "production": "Do not flip production enforce from this file. Two approvals: Publish, then Enable enforcement."
+  },
+  "quick_analysis_examples": [
+    {
+      "expect": "ALLOW",
+      "src": "Approved-Edge IP",
+      "dst": "IIS-Web IP",
+      "dst_port": 443,
+      "protocol": 6,
+      "rule": "P1"
+    },
+    {
+      "expect": "DENY",
+      "src": "random workstation IP",
+      "dst": "IIS-Web IP",
+      "dst_port": 443,
+      "protocol": 6,
+      "rule": "P5"
+    },
+    {
+      "expect": "ALLOW",
+      "src": "IIS-Web IP",
+      "dst": "App-DB IP",
+      "dst_port": 1433,
+      "protocol": 6,
+      "rule": "P2"
+    },
+    {
+      "expect": "DENY",
+      "src": "IIS-Web IP",
+      "dst": "an IP in Malicious-IPv4",
+      "dst_port": 80,
+      "protocol": 6,
+      "rule": "A2"
+    }
+  ],
+  "not_csw": {
+    "microsoft_updates": "8 Dec 2026 .NET Framework security update (CVE-2026-142748) AND 10 Dec 2026 Windows out-of-band cumulative (CVE-2026-105519), then a full reboot. One update does not close the other.",
+    "snort": "Talos SID 1:67593, 1:67594, 1:67595 (Snort 2, ENABLED in 2026-12-10 pack). Snort 3: 1:301786, 1:301787, 1:67593, 1:67594. Same SIDs cover both KEV CVEs. IIS2Bleed CVE-2026-145705: Snort 3 1:301788."
+  }
+}

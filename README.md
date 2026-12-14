@@ -8,6 +8,8 @@ primary-replica replication, and an automated traffic generator.
 
 # **Flow logs missing in CSW or S3?** See [`docs/FLOW-LOGS-TROUBLESHOOTING.md`](./docs/FLOW-LOGS-TROUBLESHOOTING.md) and run `bash scripts/verify-flow-logs.sh`.
 
+**December 2026 IIS KEV (NemesIIS / path-equivalence) with CSW?** Operator runbook, sample policies, and copy-paste Cursor prompts for this workspace: [`docs/CSW-IIS-NemesIIS-Runbook.md`](./docs/CSW-IIS-NemesIIS-Runbook.md). This lab is Ubuntu Elixir, not IIS; Prompt 1 is the Siwapp dry-run of the same discover-then-segment pattern.
+
 **Database trouble after deploy?** See the step-by-step guide in [`docs/DB-Troubleshooting-Guide.md`](./docs/DB-Troubleshooting-Guide.md) ([HTML](./docs/DB-Troubleshooting-Guide.html)). Install logs on DB nodes also print this link at the end of `/var/log/siwapp-install.log`.
 
 ---
