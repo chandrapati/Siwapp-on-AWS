@@ -12,7 +12,7 @@ Installing both Microsoft updates and rebooting is the complete fix. Segmentatio
 
 ## 1. The two KEV flaws (plus the same-week HTTP.sys issue)
 
-On 8–10 December 2026 Microsoft disclosed two separate, actively exploited IIS flaws. Each ships in a **different update**. Installing only the Windows cumulative update leaves NemesIIS open. Installing only the .NET Framework update leaves CVE-2026-105519 open. You need both, then a **full reboot**. Recycling app pools or restarting IIS leaves the vulnerable DLLs loaded. CISA added both to KEV (due 12 Dec and 13 Dec 2026). Those deadlines have already passed.
+On 8–10 December 2026 Microsoft disclosed two separate, actively exploited IIS flaws. Each ships in a **different update**. Installing only the Windows cumulative update leaves NemesIIS open. Installing only the .NET Framework update leaves CVE-2026-105519 open. You need both, then a **full reboot**. Recycling app pools or restarting IIS leaves the vulnerable DLLs loaded. CISA added both to KEV (142748 on 9 Dec, due 12 Dec; 105519 on 10 Dec, due 13 Dec 2026). Those deadlines have already passed. Both KEV entries are flagged **Forensic triage required per BOD 26-04: Yes**, so federal and FCEB operators owe a triage step, not only a patch. NemesIIS is marked known to be used in ransomware campaigns.
 
 | Flaw | CVE | Severity | Where it lives | Fixed by |
 |---|---|---|---|---|
@@ -20,11 +20,13 @@ On 8–10 December 2026 Microsoft disclosed two separate, actively exploited IIS
 | IIS path-equivalence — unauthenticated bypass of Forms-auth / URL-authorization, DoS, RCE in the worst case | CVE-2026-105519 | CVSS 8.1 | `iisutil.dll` URL canonicalization after cookieless-token rewrite. Unpatched IIS on Server 2016–2025 / Win 10/11, plus IIS Express. | 10 Dec 2026 **Windows out-of-band** cumulative (KB5143578–KB5143588) |
 | IIS2Bleed — HTTP.sys over-read / crash (related same week, not the uploaded guide’s KEV pair) | CVE-2026-145705 | CVSS 7.5 | HTTP.sys HTTP/2 and HTTP/3 | Included in the 8 Dec Windows CU. The 10 Dec OOB is cumulative for the Windows side and still does **not** include the .NET fix. |
 
+IIS2Bleed is not in KEV, and Microsoft rates it Important, Exploitation Less Likely. It still matters here for one reason: CERT-EU reports that on IIS with HTTP/2 or HTTP/3 enabled the over-read can leak `web.config`, and an explicit `machineKey` in that file gives code execution as the application pool identity. Auto-generated keys are not exposed. That is a second route to the same machine-key problem the NemesIIS hunt is already chasing, so fold it into the same rotation decision.
+
 **Windows Server 2012 / 2012 R2** have no Microsoft NemesIIS fix (ESU ended Oct 2026). Isolate or retire. CSW agents on those OS versions still enforce.
 
 Cisco Talos is tracking NemesIIS exploitation (webshells, GodPotato, Mimikatz, coin miners, machineKey theft, ARTEX). Huntress counted 3,374+ affected servers across ~3,051 organizations by 11 Dec 2026. That count is not a CSW inventory number.
 
-Sources: [CISA NemesIIS alert](https://www.cisa.gov/news-events/alerts/2026/12/10/critical-vulnerability-impacting-aspnet-and-net-framework-requires-immediate-patching), [Microsoft OOB guidance](https://www.microsoft.com/en-us/msrc/blog/2026/12/customer-guidance-for-the-out-of-band-iis-security-update-cve-2026-105519), [Talos NemesIIS](https://blog.talosintelligence.com/cve-2026-142748-nemesiis-exploitation/), [Talos OOB / Snort](https://blog.talosintelligence.com/microsoft-oob-cve-2026-105519/).
+Sources: [CISA alert](https://www.cisa.gov/news-events/alerts/2026/12/10/critical-vulnerabilities-impacting-aspnet-and-net-framework-require-immediate-patching), [CISA KEV catalog](https://www.cisa.gov/known-exploited-vulnerabilities-catalog), [Microsoft security blog](https://www.microsoft.com/en-us/security/blog/2026/12/11/critical-asp-net-iis-vulnerabilities-exploitation-mitigation-microsoft-defender-guidance/), [Microsoft OOB guidance](https://www.microsoft.com/en-us/msrc/blog/2026/12/customer-guidance-for-the-out-of-band-iis-security-update-cve-2026-105519), [MSRC CVE-2026-105519](https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-105519), [Talos NemesIIS / IIS2Bleed](https://blog.talosintelligence.com/cve-2026-142748-nemesiis-exploitation/), [Talos rule pack 2026-12-09](https://snort.org/advisories/talos-rules-2026-12-09).
 
 ---
 
@@ -37,7 +39,7 @@ Same discover-then-segment pattern as [csw-php-workloads](https://github.com/cha
 | CSW inventory | Package + CVE filters for IIS / .NET Framework / `w3wp.exe`. One filter is the provider of one policy. Matching hosts join; patched hosts leave after the feed refreshes. | CVE DBs refresh every 24h. Empty CVE list is “not mapped today,” not “safe.” Windows role/feature package **version can be 0 or 8**. |
 | CSW segmentation | Allow-list: approved edge → IIS 80/443; IIS → its DB; jump/WSUS → management. Deny everyone else. Lab catch-all Deny last. Windows enforcement is WFP or WAF, L3/L4. | An allowed front door can still deliver the exploit HTTP. CSW does not parse Unicode quotes or cookieless tokens in the path. A URL Rewrite deny rule is not a boundary for these flaws. |
 | CSW forensics | RECORD CRITICAL when `w3wp.exe` starts `cmd.exe` / `powershell.exe` / `vbc.exe` / `csc.exe` / `whoami.exe` / `HOSTNAME.EXE`. Stream to Splunk over syslog or Kafka. | Not a CVE detector. Does not stop the child process. Needs Forensics on the agent config intent. |
-| Secure Firewall | Talos SIDs on the remaining HTTP path. CSW 4.0 CVE→IPS can publish to FMC when the ids are in the tenant feed. | Confirm SIDs enabled on FMC. Not a host patch. |
+| Secure Firewall | Talos SIDs on the remaining HTTP path. CSW 4.0 CVE→IPS can publish to FMC when the ids are in the tenant feed. | Confirm SIDs enabled on FMC. Not a host patch. **Published SIDs cover NemesIIS only — no Talos SID for CVE-2026-105519** (section 7). |
 | Microsoft | Both KBs, then a full reboot. Rotate ASP.NET machine keys **after** the hunt on internet-facing IIS. | 2012 / 2012 R2: no NemesIIS KB. Rebuild if you already found a webshell. |
 
 Do not claim Live Protect for applications, Hypershield Smart Switch, or CSW L7 URL inspection as the IIS fix.
@@ -135,13 +137,21 @@ Clause in section 6. RECORD, CRITICAL. Profile + intent. Forensics on in the age
 
 FMC: enable SIDs in section 7 on the path from Approved-Edge to IIS. If Investigate > Vulnerabilities offers virtual patching rules for these CVE ids, publish them to FMC. If the ids are not mapped yet, the SID enable is the control.
 
+**Those SIDs cover NemesIIS (CVE-2026-142748) only.** Enabling them leaves CVE-2026-105519 without IPS coverage on the same path. For 105519, apply the WAF rules in Microsoft's OOB guidance as the temporary compensating control, and run the request-path hunt in section 9. CISA states plainly that WAF rules do not replace patching.
+
 ### 9. Hunt before you call the host clean
 
-Unexpected IIS egress. `w3wp.exe` children. Escaped-flow report after enforce. Isolate and rebuild if you find a shell. Do not only patch.
+Two hunts, because the two CVEs leave different evidence. Host-side telemetry finds NemesIIS. It will not find CVE-2026-105519.
+
+**NemesIIS (host side, where CSW helps).** Unexpected IIS egress. `w3wp.exe` children, especially `vbc.exe`. `App_Web_*.dll` loads. Escaped-flow report after enforce.
+
+**CVE-2026-105519 (request path, where CSW does not reach).** This one shows up in the request, not the process tree, so send someone to the IIS, WAF, reverse-proxy and SIEM logs. Microsoft's key investigation step is cookieless `(X(` markers, traversal sequences such as `/..?` and `%2e%2e`, and `WebResource.axd` appearing with unexpected access to protected pages, IIS errors or worker crashes. CISA adds HTTPERR logs and URL paths carrying encoded quotation marks, Unicode punctuation variants, or line separators. A host can pass every CSW check on this page while this sits in the IIS logs.
+
+Isolate and rebuild if you find a shell. Do not only patch.
 
 ### 10. Patch, reboot, confirm, lift
 
-Both KBs, full reboot. Host PowerShell in section 8. Wait for package/CVE refresh (up to 24h). Host leaves both CVE filters. Then lift P5/P6 / catch-all in a change window. Keep A1/A2 if that is standing policy. `IIS-2012` never leaves via a KB.
+Both KBs, full reboot. Host PowerShell in section 8. **On internet-facing or otherwise exposed IIS, rotate ASP.NET machine keys after the hunt, then restart IIS or the host.** Patching does not evict an attacker who already took the keys, and if you found a webshell or a `w3wp` child, Talos says rebuild rather than rotate. Wait for package/CVE refresh (up to 24h). Host leaves both CVE filters. Then lift P5/P6 / catch-all in a change window. Keep A1/A2 if that is standing policy. `IIS-2012` never leaves via a KB.
 
 ---
 
@@ -221,17 +231,19 @@ Talos hunt list: unexpected `w3wp.exe` children, particularly `vbc.exe`, `cmd.ex
 
 ## 7. Talos Snort SIDs (remaining HTTP path)
 
-Same SIDs cover **both** KEV CVEs. Subscriber pack 2026-12-10 marks them ENABLED.
+**These SIDs are NemesIIS coverage.** Talos published them for CVE-2026-142748 in the 2026-12-09 rule pack, ENABLED. Read the coverage boundary before you treat this as a virtual patch for both KEV ids.
 
-| Engine | SID | Message |
-|---|---|---|
-| Snort 2 | 1:67593 | SERVER-WEBAPP Microsoft IIS ASP.NET long-path directory traversal attempt |
-| Snort 2 | 1:67594 | SERVER-WEBAPP Microsoft IIS ASP.NET cookieless URL rewrite attempt |
-| Snort 2 | 1:67595 | SERVER-WEBAPP Microsoft IIS ASP.NET filename code injection attempt |
-| Snort 3 | 1:301786, 1:301787, 1:67593, 1:67594 | Same family |
-| Snort 3 | 1:301788 | IIS2Bleed (CVE-2026-145705) |
+| Engine | SID | Message | CVE on the rule doc |
+|---|---|---|---|
+| Snort 2 | 1:67593 | SERVER-WEBAPP Microsoft IIS ASP.NET long-path directory traversal attempt | CVE-2026-142748 |
+| Snort 2 | 1:67594 | SERVER-WEBAPP Microsoft IIS ASP.NET cookieless URL rewrite attempt | CVE-2026-142748 |
+| Snort 2 | 1:67595 | SERVER-WEBAPP Microsoft IIS ASP.NET filename code injection attempt | CVE-2026-142748 |
+| Snort 3 | 1:301786, 1:301787, 1:67593, 1:67594 | Same NemesIIS family | CVE-2026-142748 |
+| Snort 3 | 1:301788 | IIS2Bleed | CVE-2026-145705 |
 
-[SID 1:67595](https://snort.org/rule_docs/1-67595) lists both CVE-2026-142748 and CVE-2026-105519.
+**No Talos SID is published for CVE-2026-105519 in the 9–10 Dec advisories.** The rule docs for [1:67593](https://snort.org/rule_docs/1-67593), [1:67594](https://snort.org/rule_docs/1-67594) and [1:67595](https://snort.org/rule_docs/1-67595) each list CVE-2026-142748 only, and the Talos coverage section groups them under NemesIIS. SID 67594 is named "cookieless URL rewrite attempt" and cookieless markers are also the 105519 request shape, so partial incidental coverage is plausible — treat that as unconfirmed until Talos says so, and do not report 105519 as virtually patched on the strength of it.
+
+For CVE-2026-105519 the compensating control is the WAF rule set in Microsoft's OOB guidance plus the request-path hunt in section 9. Patch and reboot remain the only fix.
 
 ---
 
