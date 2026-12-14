@@ -3,6 +3,8 @@
 | Guide | Markdown | HTML |
 |-------|----------|------|
 | **Database troubleshooting** | [DB-Troubleshooting-Guide.md](./DB-Troubleshooting-Guide.md) | [DB-Troubleshooting-Guide.html](./DB-Troubleshooting-Guide.html) |
+| **VPC flow logs (CSW connector)** | [FLOW-LOGS-TROUBLESHOOTING.md](./FLOW-LOGS-TROUBLESHOOTING.md) | — |
+| **NemesIIS / IIS KEV — CSW runbook + Cursor prompts** | [CSW-IIS-NemesIIS-Runbook.md](./CSW-IIS-NemesIIS-Runbook.md) | — |
 
 ## Regenerate HTML
 
